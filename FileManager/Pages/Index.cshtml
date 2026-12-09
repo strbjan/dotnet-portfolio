@@ -1,0 +1,83 @@
+@page
+@model IndexModel
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FreeSize | Local Disk Usage</title>
+  <link rel="stylesheet" href="~/site.css" asp-append-version="true">
+</head>
+<body>
+  <header class="bar"><span class="mark">FS</span><strong>FreeSize</strong><span class="badge">READ-ONLY · LOCAL</span></header>
+  <main>
+    <section class="intro">
+      <p class="eyebrow">PORTFOLIO / ASP.NET CORE</p>
+      <h1>See what takes up space.</h1>
+      <p>Scan a local folder to find its largest subfolders and files. Nothing is uploaded or changed.</p>
+    </section>
+    <section class="panel scan" aria-labelledby="scan-title">
+      <h2 id="scan-title">Analyze a folder</h2>
+      <form method="post" asp-page="./Index">
+        <label for="Folder" class="sr-only">Absolute folder path</label>
+        <input type="text" asp-for="Folder" autocomplete="off" placeholder="Absolute folder path" required>
+        <button type="submit">Scan folder</button>
+      </form>
+      <p class="hint">Paste a local folder path, e.g. C:\Users\Public\Documents or /home/me/Downloads.</p>
+    </section>
+    @if (Model.Error is not null) { <p class="error" role="alert">@Model.Error</p> }
+    @if (Model.Report is { } report)
+    {
+        <section class="summary" aria-label="Scan summary">
+          <div class="tile"><span>Logical size</span><strong data-total-bytes="@report.TotalBytes">@IndexModel.Size(report.TotalBytes)</strong></div>
+          <div class="tile"><span>Files</span><strong data-file-count="@report.FileCount">@report.FileCount</strong></div>
+          <div class="tile"><span>Subfolders</span><strong data-folder-count="@report.FolderCount">@report.FolderCount</strong></div>
+        </section>
+        <p class="path"><strong>Scanned:</strong> @report.Root</p>
+        @if (report.Limited || report.ErrorsSkipped > 0 || report.LinksSkipped > 0)
+        {
+            <p class="notice" role="status">@(report.Limited ? "Scan reached a depth or entry limit. Sizes are partial. " : "")<span data-links-skipped="@report.LinksSkipped">@report.LinksSkipped links/junctions skipped</span> · @report.ErrorsSkipped unavailable entries skipped.</p>
+        }
+        @if (report.TotalBytes > 0 && report.Folders.FirstOrDefault(x => (decimal)x.Bytes / report.TotalBytes >= .25m) is { } largest)
+        {
+            <aside class="notice cleanup" aria-label="Cleanup candidate">
+              <strong>Start reviewing here: @largest.Name</strong>
+              <span>@IndexModel.Size(largest.Bytes) · @(((decimal)largest.Bytes / report.TotalBytes).ToString("P0")) of all scanned bytes</span>
+              <small>Flagged because one subfolder accounts for at least 25% of the scan. Verify what you need before deleting anything. FreeSize never deletes files.</small>
+            </aside>
+        }
+        <section class="panel library" aria-labelledby="folder-title">
+          <h2 id="folder-title">Largest subfolders at this level</h2>
+          <p>Includes all scanned descendants. Files directly in the scanned folder also count toward the total.</p>
+          @if (report.Folders.Count == 0) { <p class="empty">No subfolders found.</p> }
+          else
+          {
+            <ul class="entries">
+            @foreach (var entry in report.Folders.Take(15))
+            {
+                <li><div class="file"><strong>@entry.Name</strong>
+                  <meter min="0" max="@Math.Max(report.TotalBytes, 1)" value="@entry.Bytes" aria-label="@entry.Name share of total"></meter></div>
+                  <span>@IndexModel.Size(entry.Bytes) · @((report.TotalBytes == 0 ? 0m : (decimal)entry.Bytes / report.TotalBytes).ToString("P0"))</span>
+                </li>
+            }
+            </ul>
+          }
+        </section>
+        <section class="panel library" aria-labelledby="files-title">
+          <h2 id="files-title">Largest individual files</h2>
+          @if (report.LargestFiles.Count == 0) { <p class="empty">No files found.</p> }
+          else
+          {
+            <ul class="entries">
+            @foreach (var entry in report.LargestFiles)
+            {
+                <li><div class="file"><strong>@entry.Name</strong></div><span>@IndexModel.Size(entry.Bytes)</span></li>
+            }
+            </ul>
+          }
+        </section>
+    }
+    <footer>FreeSize reads sizes and names only. Reported sizes may differ from space allocated on disk.</footer>
+  </main>
+</body>
+</html>
