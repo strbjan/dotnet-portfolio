@@ -1,24 +1,30 @@
-# .NET Portfolio Demos
+# Jan Strubreiter | Software Portfolio
 
-Standalone AI-assisted portfolio demos built with C#/.NET and Swift. The web apps run locally; each project has a start guide and documented limitations.
+Small, runnable projects in **C# / ASP.NET Core** and **SwiftUI**. The screenshots and examples below use fictional data. No setup is needed to review this page, browse the code, or open a screenshot.
 
-### [⬇ Download FreeSize for macOS](https://github.com/strbjan/dotnet-portfolio/raw/refs/heads/main/FreeSizeMac/downloads/FreeSize-macOS.dmg)
+## Quick review
 
-Open the DMG and drag **FreeSize.app** into **Applications**. Universal build for Apple Silicon and Intel, macOS 13+. The downloaded build is ad-hoc signed, not Apple-notarized. [SHA-256](FreeSizeMac/downloads/SHA256SUMS.txt).
-
-| Project | What it does | Platform |
+| Project | What to look for | Review |
 | --- | --- | --- |
-| [FreeSize (web demo)](FileManager/) | Scans a directory and highlights large folders and files to help decide what to clean up. It never deletes or changes files. | Windows, macOS, Linux |
-| [Windows Audio Manager](WindowsAudioManager/) | Lists Windows playback devices and exposes volume and mute controls in a desktop app. | Windows |
-| [ApplyDesk](ApplyDesk/) | Local job application board with status history, follow-ups and CSV export. | macOS, Windows, Linux |
-| [Crate Index](VinylLedger/) | Record wishlist and offer comparison with delivered prices, condition grades, and budgets. | macOS, Windows, Linux |
-| [Incident Replay](IncidentReplay/) | Merge application and system logs into a UTC incident timeline with trace and source filters. | macOS, Windows, Linux |
-| [FreeSize for macOS](FreeSizeMac/) | Native disk-usage analyzer with a size-ranked folder tree and largest files. | macOS |
+| **Incident Replay** | Trace a fictional checkout failure across four application and system logs on a single UTC timeline. | [Screenshot](IncidentReplay/docs/dashboard.png) · [Parser](IncidentReplay/LogParser.cs) · [Tests](IncidentReplay/tests/) |
+| **Crate Index** | Compare landed vinyl prices against a budget. Separate local collection import, exact-cent arithmetic and optional cover lookup. | [Screenshot](VinylLedger/docs/screenshot.png) · [Code](VinylLedger/) · [Tests](VinylLedger/tests/) |
+| **ApplyDesk** | Track applications through five states, inspect transitions and export a spreadsheet-safe CSV. | [Screenshot](ApplyDesk/docs/dashboard.png) · [Code](ApplyDesk/) · [Tests](ApplyDesk/tests/) |
+| **FreeSize for macOS** | Native, read-only disk scan with cancellable background work, folder sizes and a largest-files view. | [Code](FreeSizeMac/) · [Scan fixtures](FreeSizeMac/tests/) · [Download for macOS](https://github.com/strbjan/dotnet-portfolio/raw/refs/heads/main/FreeSizeMac/downloads/FreeSize-macOS.dmg) |
+| **Windows Audio Manager** | WinForms playback-device listing and endpoint volume and mute through NAudio. | [Code and Windows test instructions](WindowsAudioManager/) |
 
-FreeSize’s web demo and Windows Audio Manager target .NET 8. ApplyDesk, Crate Index and Incident Replay target .NET 10. Native FreeSize uses SwiftUI and AppKit.
+## What a 60-second walkthrough looks like
 
-The repository contains source and synthetic examples only. No employer code, private files, device data, or scan results are included.
+**Incident Replay:** Load the fictional demo and select the highlighted trace. Compare the database connection wait with the gateway error. The raw inspector shows timestamps, sources and the common trace ID, while the UI distinguishes correlation from a proven cause.
 
-## Mac desktop apps
+**Crate Index:** Load sample data. Compare the €50.90 delivered price with the €68 budget. Set the minimum condition to **NM** and see the next eligible offer. The public demo data has no real collection, sellers, prices or artwork.
 
-[MacApps](MacApps/) builds Crate Index, Incident Replay, and ApplyDesk as standalone macOS .app bundles. After you build an app on your Mac, it opens in its own window without a browser tab or a separate terminal.
+**ApplyDesk:** Load examples, move one application from **Beworben** to **Gespräch**, then reopen it to see the timestamped status history. Filter for due follow-ups or download the CSV.
+
+## Run or download (optional)
+
+- **Web apps:** Install the .NET 10 SDK, open the individual project folder in VS Code, and follow its README. Each includes a local sample workflow.
+- **Native FreeSize:** [Download the verified DMG](https://github.com/strbjan/dotnet-portfolio/raw/refs/heads/main/FreeSizeMac/downloads/FreeSize-macOS.dmg), open it, and drag **FreeSize.app** into **Applications**. Supports macOS 13+; the universal build is ad-hoc signed, not Apple-notarized. [SHA-256](FreeSizeMac/downloads/SHA256SUMS.txt) · [Build from source](FreeSizeMac/).
+- **Mac app bundles for the web tools:** [MacApps](MacApps/) builds Crate Index, Incident Replay and ApplyDesk in their own macOS windows. A [previous browser-based FreeSize demo](FileManager/) is retained separately.
+- **Windows Audio Manager** and the earlier FreeSize web demo target .NET 8. The Windows Audio Manager targets Windows only.
+
+These are AI-assisted personal portfolio demos. They do not include BRZ or other employer code, private collection data, application documents, or production logs.
