@@ -6,7 +6,7 @@ Small, runnable projects in **C# / ASP.NET Core** and **SwiftUI**. The screensho
 
 | Project | What to look for | Review |
 | --- | --- | --- |
-| **LabRelay** | Two .NET services and two SQLite databases: survive an outage and a lost HTTP ACK without applying a result twice. | [No-install failure replay](https://raw.githubusercontent.com/strbjan/dotnet-portfolio/main/LabRelay/docs/resilience.html) · [Code](LabRelay/) · [Two-service tests](LabRelay/scripts/transport_test.py) |
+| **LabRelay** | Two .NET services and two SQLite databases: survive an outage and a lost HTTP ACK without applying a result twice. | [No-install failure replay](https://raw.githubusercontent.com/strbjan/dotnet-portfolio/main/LabRelay/docs/resilience.html) · [Code](LabRelay/) · [Architecture](LabRelay/docs/architecture.md) · [Test runs](https://github.com/strbjan/dotnet-portfolio/actions/workflows/labrelay.yml) |
 | **Incident Replay** | Trace a fictional checkout failure across four application and system logs on a single UTC timeline. | [Screenshot](IncidentReplay/docs/dashboard.png) · [Parser](IncidentReplay/LogParser.cs) · [Tests](IncidentReplay/tests/) |
 | **Crate Index** | Compare landed vinyl prices against a budget. Separate local collection import, exact-cent arithmetic and optional cover lookup. | [Screenshot](VinylLedger/docs/screenshot.png) · [Code](VinylLedger/) · [Tests](VinylLedger/tests/) |
 | **ApplyDesk** | Track applications through five states, inspect transitions and export a spreadsheet-safe CSV. | [Screenshot](ApplyDesk/docs/dashboard.png) · [Code](ApplyDesk/) · [Tests](ApplyDesk/tests/) |

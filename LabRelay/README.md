@@ -1,10 +1,14 @@
 # LabRelay
 
+[![LabRelay checks](https://github.com/strbjan/dotnet-portfolio/actions/workflows/labrelay.yml/badge.svg)](https://github.com/strbjan/dotnet-portfolio/actions/workflows/labrelay.yml)
+
 **Can a lab report survive a receiver outage and a lost acknowledgement?** LabRelay is a two-service .NET 10 workbench for that question. A simulated laboratory processes FHIR R4 bundles, a separately running practice receives them over HTTP, and each service records its own evidence in SQLite.
 
 Independent portfolio project. **Synthetic data only.** No CGM, ELGA, production FHIR server, or clinical interpretation.
 
 ## Review in under a minute
+
+**Look for “Correction committed; acknowledgement never arrived”.** The receiver has already saved revision 2. The lab has no acknowledgement. Advance one step and check the same message ID: the retry closes the outbox entry without applying revision 2 a second time.
 
 - **[Download the interactive failure replay](https://raw.githubusercontent.com/strbjan/dotnet-portfolio/main/LabRelay/docs/resilience.html)**, save it as `resilience.html` if needed, and open it in a browser. Five recorded states from an integration run: offline, recovered, ACK lost after commit, duplicate ACK, operator replay.
 - **[Watch the 22-second overview](https://github.com/strbjan/dotnet-portfolio/raw/refs/heads/main/LabRelay/docs/walkthrough.mp4)**. Silent visual summary rendered from the recorded test trace.
@@ -36,6 +40,8 @@ An optional [Compose file](compose.yaml) configures the same two roles in separa
 
 ## Architecture and guarantees
 
+[Engineering notes](docs/architecture.md) map the failure sequence to C# source, tests and tradeoffs.
+
 ```mermaid
 flowchart LR
   B["Synthetic FHIR bundle"] --> V["Lab validator"]
@@ -55,7 +61,10 @@ Data lives in `data/lab.db` and `data/practice.db`; override both via `LABRELAY_
 
 ## Reproduce the checks
 
+The C# suite exercises real SQLite files, including a forced write rollback, late lease completion and stable replay IDs. GitHub Actions is configured to run it and both real HTTP suites on Linux and macOS, with a test report and the checked trace attached to each run.
+
 ```bash
+dotnet test tests/LabRelay.Tests.csproj -c Release
 python3 scripts/smoke.py
 python3 scripts/transport_test.py /tmp/labrelay-trace.json
 python3 scripts/make_transport_demo.py
@@ -72,6 +81,7 @@ The tests launch fresh local processes on temporary ports with temporary databas
 | [TransportStore.cs](TransportStore.cs) | Transactional outbox, lease recovery, and durable attempts |
 | [DeliveryWorker.cs](DeliveryWorker.cs) | HTTP, acknowledgement validation, retry and dead-letter classification |
 | [Practice.cs](Practice.cs) | Independent idempotent receiver and after-commit ACK fault |
+| [tests/ReliabilityTests.cs](tests/ReliabilityTests.cs) | C# tests for transaction rollback, leases, ordering, backoff and receiver invariants |
 | [scripts/transport_test.py](scripts/transport_test.py) | End-to-end evidence across both processes and both databases |
 
 This is an AI-assisted project intended for portfolio discussion, not software to deploy with patient records.
