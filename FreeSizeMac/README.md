@@ -7,6 +7,10 @@ FreeSize is a native, read-only disk-usage analyzer built with SwiftUI and AppKi
 - The cleanup hint highlights the largest immediate subfolder if it accounts for at least 25% of the current folder's scanned bytes. It never deletes or changes anything.
 - Symbolic links are skipped. Unavailable entries and scan limits are shown. Sizes are logical lengths, not disk blocks; compression, sparse files, and hard links can affect the comparison with Finder or available disk space.
 
+### [⬇ Download FreeSize for macOS](https://github.com/strbjan/dotnet-portfolio/raw/refs/heads/main/FreeSizeMac/downloads/FreeSize-macOS.dmg)
+
+Open the DMG and drag **FreeSize.app** into **Applications**. Universal build for Apple Silicon and Intel, macOS 13+. The downloaded build is ad-hoc signed, not Apple-notarized. [SHA-256](downloads/SHA256SUMS.txt).
+
 ## Build and run
 
 Requires macOS 13 or later and Xcode or Xcode Command Line Tools.
