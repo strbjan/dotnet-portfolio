@@ -13,3 +13,7 @@ Standalone AI-assisted portfolio demos built with C# and .NET. The web apps run 
 FreeSize and Windows Audio Manager target .NET 8. The other projects target .NET 10.
 
 The repository contains source and synthetic examples only. No employer code, private files, device data, or scan results are included.
+
+## Mac desktop apps
+
+[MacApps](MacApps/) builds Crate Index, Incident Replay, and ApplyDesk as standalone macOS .app bundles. After you build an app on your Mac, it opens in its own window without a browser tab or a separate terminal.
