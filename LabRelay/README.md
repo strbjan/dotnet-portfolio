@@ -8,6 +8,8 @@ Independent portfolio project. **Synthetic data only.** No CGM, ELGA, production
 
 ## Review in under a minute
 
+**[Download the desktop app for macOS or Windows](../LabRelayDesktop/).** Run the live failure scenario without installing .NET or a database.
+
 **Look for “Correction committed; acknowledgement never arrived”.** The receiver has already saved revision 2. The lab has no acknowledgement. Advance one step and check the same message ID: the retry closes the outbox entry without applying revision 2 a second time.
 
 - **[Download the interactive failure replay](https://raw.githubusercontent.com/strbjan/dotnet-portfolio/main/LabRelay/docs/resilience.html)**, save it as `resilience.html` if needed, and open it in a browser. Five recorded states from an integration run: offline, recovered, ACK lost after commit, duplicate ACK, operator replay.

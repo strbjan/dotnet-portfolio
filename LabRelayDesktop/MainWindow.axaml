@@ -1,0 +1,122 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="LabRelayDesktop.MainWindow"
+        Title="LabRelay • Reliability Workbench" Width="1136" Height="820"
+        MinWidth="780" MinHeight="570" WindowStartupLocation="CenterScreen"
+        Background="#0D141F" Foreground="#EDF5F9"
+        Icon="avares://LabRelayDesktop/Assets/LabRelay.png">
+  <Window.Styles>
+    <Style Selector="TextBlock.eyebrow">
+      <Setter Property="Foreground" Value="#7CE5CB"/><Setter Property="FontSize" Value="11"/>
+      <Setter Property="FontWeight" Value="Bold"/><Setter Property="LetterSpacing" Value="2"/>
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Foreground" Value="#A9BACC"/><Setter Property="FontSize" Value="14"/>
+      <Setter Property="TextWrapping" Value="Wrap"/><Setter Property="LineHeight" Value="22"/>
+    </Style>
+    <Style Selector="TextBlock.small">
+      <Setter Property="Foreground" Value="#9FB2C4"/><Setter Property="FontSize" Value="11"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="Border.panel">
+      <Setter Property="Background" Value="#141F2D"/><Setter Property="BorderBrush" Value="#2C3B4D"/>
+      <Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="14"/>
+      <Setter Property="Padding" Value="19"/>
+    </Style>
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="#80E8CD"/><Setter Property="Foreground" Value="#101E25"/>
+      <Setter Property="Padding" Value="19,11"/><Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="CornerRadius" Value="8"/>
+    </Style>
+    <Style Selector="Button.stage">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="Background" Value="#182535"/><Setter Property="BorderBrush" Value="#34485B"/>
+      <Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="11,8"/><Setter Property="Margin" Value="0,0,7,0"/>
+      <Setter Property="MinHeight" Value="38"/><Setter Property="FontSize" Value="12"/>
+    </Style>
+    <Style Selector="Button.stage.active">
+      <Setter Property="BorderBrush" Value="#7CE5CB"/><Setter Property="Foreground" Value="#96F3DB"/>
+    </Style>
+  </Window.Styles>
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="32,25,32,25" Spacing="16" MaxWidth="1250">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <Image Source="avares://LabRelayDesktop/Assets/LabRelay.png" Width="40" Height="40" Margin="0,0,12,0"/>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+          <TextBlock Text="LABRELAY" FontSize="18" FontWeight="Bold" LetterSpacing="2"/>
+          <TextBlock Text="HEALTH DATA TRANSPORT / RELIABILITY LAB" Classes="small"/>
+        </StackPanel>
+        <Border Grid.Column="2" Background="#18352F" CornerRadius="11" Padding="11,6" VerticalAlignment="Center">
+          <TextBlock Text="SYNTHETIC DATA" Foreground="#9AF3D8" FontSize="11" FontWeight="Bold" LetterSpacing="1"/>
+        </Border>
+      </Grid>
+
+      <Border Classes="panel" Padding="23,19">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="7" Margin="0,0,18,0">
+            <TextBlock Text="SCENARIO 01   /   DELIVERY UNDER FAILURE" Classes="eyebrow"/>
+            <TextBlock Text="The missing ACK" FontSize="32" FontWeight="Bold"/>
+            <TextBlock Text="One lab. One practice. Can a report survive an outage and an acknowledgement that never comes back?" Classes="muted"/>
+          </StackPanel>
+          <Button Grid.Column="1" Name="RunButton" Classes="primary" Click="RunDemo" VerticalAlignment="Center"
+                  AutomationProperties.Name="Run live demo" Content="Run live demo  ▶"/>
+        </Grid>
+      </Border>
+
+      <Grid ColumnDefinitions="*,*,*,*">
+        <Button Grid.Column="0" Name="StepOne" Tag="1" Classes="stage" Click="ShowStep" IsEnabled="False" Content="01  ·  Outage"/>
+        <Button Grid.Column="1" Name="StepTwo" Tag="2" Classes="stage" Click="ShowStep" IsEnabled="False" Content="02  ·  Recovery"/>
+        <Button Grid.Column="2" Name="StepThree" Tag="3" Classes="stage" Click="ShowStep" IsEnabled="False" Content="03  ·  Lost ACK"/>
+        <Button Grid.Column="3" Name="StepFour" Tag="4" Classes="stage" Click="ShowStep" IsEnabled="False" Content="04  ·  Safe retry" Margin="0"/>
+      </Grid>
+
+      <Border Classes="panel">
+        <StackPanel Spacing="7">
+          <TextBlock Name="StageLabel" Text="MISSION BRIEF" Classes="eyebrow"/>
+          <TextBlock Name="StageTitle" Text="Start the live experiment" FontSize="23" FontWeight="SemiBold" TextWrapping="Wrap"/>
+          <TextBlock Name="StageDetail" Classes="muted" Text="The app launches two local .NET services and guides you through a real HTTP and SQLite failure scenario. No recorded playback."/>
+        </StackPanel>
+      </Border>
+
+      <Grid ColumnDefinitions="*,12,*,12,*">
+        <Border Classes="panel">
+          <StackPanel Spacing="7">
+            <TextBlock Text="01  LAB OUTBOX" Classes="eyebrow"/>
+            <TextBlock Name="LabValue" Text="Standby" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock Name="LabDetail" Text="Durable send intent" Classes="small"/>
+          </StackPanel>
+        </Border>
+        <Border Classes="panel" Grid.Column="2">
+          <StackPanel Spacing="7">
+            <TextBlock Text="02  HTTP DELIVERY" Classes="eyebrow"/>
+            <TextBlock Name="HttpValue" Text="Standby" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock Name="HttpDetail" Text="Retries keep the same ID" Classes="small"/>
+          </StackPanel>
+        </Border>
+        <Border Classes="panel" Grid.Column="4">
+          <StackPanel Spacing="7">
+            <TextBlock Text="03  PRACTICE DATABASE" Classes="eyebrow"/>
+            <TextBlock Name="PracticeValue" Text="Standby" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock Name="PracticeDetail" Text="Separate SQLite database" Classes="small"/>
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <Border Classes="panel">
+        <StackPanel Spacing="9">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="DELIVERY EVIDENCE" Classes="eyebrow" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="1" Name="MessageId" Text="Waiting for first message" Classes="small" TextAlignment="Right"/>
+          </Grid>
+          <TextBlock Name="AttemptTrace" Classes="muted" Text="No attempts yet. Once the run starts, select a completed checkpoint to inspect the sender’s evidence."/>
+        </StackPanel>
+      </Border>
+
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="ASP.NET Core · Avalonia · SQLite" Classes="small"/>
+        <TextBlock Grid.Column="1" Text="LOOPBACK ONLY   /   NO PATIENT DATA" Classes="small"/>
+      </Grid>
+    </StackPanel>
+  </ScrollViewer>
+</Window>

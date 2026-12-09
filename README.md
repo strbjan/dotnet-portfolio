@@ -2,6 +2,12 @@
 
 Small, runnable projects in **C# / ASP.NET Core** and **SwiftUI**. The screenshots and examples below use fictional data. No setup is needed to review this page, browse the code, or open a screenshot.
 
+## LabRelay Desktop
+
+**[Download for macOS or Windows](LabRelayDesktop/)** · [Source and architecture](LabRelay/) · [Recorded HTML alternative](https://raw.githubusercontent.com/strbjan/dotnet-portfolio/main/LabRelay/docs/resilience.html)
+
+An Avalonia desktop workbench that starts two real .NET services. Run a lab-report delivery through an outage and a lost acknowledgement, then inspect the receipt, HTTP attempts, and receiver evidence. No separate .NET install.
+
 ## Quick review
 
 | Project | What to look for | Review |
