@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A synthetic HL7 FHIR R4 lab-result integration demo.">
+<title>LabRelay | Integration workbench</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="app.js"></script>
+</head>
+<body>
+<header class="top">
+ <div class="shell mast"><a class="brand" href="./" aria-label="LabRelay home"><span class="mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M7 11h18M7 21h18m-5-5 5-5-5-5m-8 20-5-5 5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Lab<span class="brand-accent">Relay</span></span></a><span id="mode-label" class="mode-label"><i></i> LOCAL SIMULATION</span></div>
+</header>
+<main class="shell">
+ <section class="intro">
+  <div><p class="eyebrow">01 / INTEROPERABILITY WORKBENCH</p><h1>Laboratory inbox</h1><p>Trace a result from FHIR bundle to accepted report, correction, or quarantine.</p></div>
+  <div class="intro-actions"><button type="button" class="secondary" id="clear">Clear inbox</button><button type="button" class="primary" id="walkthrough">Run full demo <span aria-hidden="true">▶</span></button></div>
+ </section>
+ <div class="callout" role="note"><strong>Synthetic data only.</strong> Portfolio simulation. No real patients, diagnosis, CGM or ELGA connection.</div>
+ <section class="stats" aria-label="Inbox totals">
+  <div><small>Active reports</small><strong id="active-count">0</strong><span>Current revisions</span></div>
+  <div><small>Rejected</small><strong id="rejected-count">0</strong><span>Quarantined bundles</span></div>
+  <div><small>Duplicates</small><strong id="duplicate-count">0</strong><span>No new revisions</span></div>
+  <div><small>Corrections</small><strong id="corrected-count">0</strong><span>Prior versions preserved</span></div>
+ </section>
+ <section class="workbench" aria-label="Integration tools">
+  <aside class="card simulator">
+   <div class="card-head"><p class="eyebrow">02 / SIMULATOR</p><h2>Send a test bundle</h2><p>Use a scenario or run them in sequence.</p></div>
+   <div id="scenarios" class="scenarios"></div>
+   <div class="payload"><details><summary>Inspect last fixture JSON</summary><pre id="payload-json">No fixture sent yet.</pre></details></div>
+  </aside>
+  <div class="content">
+   <section class="card log" aria-labelledby="events-title">
+    <div class="card-head log-head"><div><p class="eyebrow">03 / INBOX</p><h2 id="events-title">Event ledger</h2></div><div class="filters" aria-label="Filter events" id="filters"><button type="button" data-filter="all" aria-pressed="true">All</button><button type="button" data-filter="rejected" aria-pressed="false">Errors</button><button type="button" data-filter="duplicate" aria-pressed="false">Duplicates</button><button type="button" data-filter="corrected" aria-pressed="false">Corrections</button></div></div>
+    <div id="events" class="events"><p class="empty">No events yet. Run the demo or send a fixture.</p></div>
+   </section>
+   <section class="card inspector" aria-labelledby="detail-title">
+    <div class="card-head"><p class="eyebrow">04 / INSPECTION</p><h2 id="detail-title">Event detail</h2></div>
+    <div id="detail" class="detail"><p class="empty">Select a receipt to inspect its outcome and evidence.</p></div>
+   </section>
+  </div>
+ </section>
+ <p id="status" class="status" role="status"></p>
+</main>
+<footer class="shell foot"><span>LABRELAY / FHIR R4 PORTFOLIO DEMO</span><a href="https://hl7.org/fhir/R4/diagnosticreport.html" target="_blank" rel="noopener noreferrer">HL7 DiagnosticReport reference</a></footer>
+</body>
+</html>

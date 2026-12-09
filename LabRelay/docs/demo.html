@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A synthetic HL7 FHIR R4 lab-result integration demo.">
+<title>LabRelay | Integration workbench</title>
+<style>
+:root{color:#152946;background:#eff3f7;font:16px/1.48 system-ui,-apple-system,sans-serif;--ink:#152946;--muted:#52647c;--line:#d5e0eb;--nav:#102540;--primary:#1350a2;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+*,*::before,*::after{box-sizing:border-box}body{margin:0}button{font:inherit;cursor:pointer}button:disabled{opacity:.55;cursor:wait}a{color:inherit}button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #185eb5;outline-offset:3px}
+.shell{width:min(1210px,calc(100% - 60px));margin-inline:auto}.top{background:var(--nav);color:#eaf3ff;border-bottom:3px solid #7ccfbd}.mast{display:flex;justify-content:space-between;align-items:center;min-height:62px;gap:12px}
+.brand{font-size:1.55rem;font-weight:840;letter-spacing:-.05em;display:inline-flex;align-items:center;gap:10px;text-decoration:none}.brand-accent{color:#93e5d3}.mark{display:grid;place-items:center;width:34px;height:34px;background:#1a3b54;border:1px solid #709caa;border-radius:8px;color:#95ead1}.mark svg{width:26px;height:26px}
+.mode-label,.eyebrow,.foot{font:750 .74rem/1.25 var(--mono);letter-spacing:.08em}.mode-label{color:#e1f3f0}.mode-label i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;background:#87e8cb}
+.intro{padding:36px 0 21px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px}.eyebrow{margin:0 0 7px;color:#235e7e}
+h1,h2,p{margin:0}h1{font-size:clamp(2.5rem,5vw,4.35rem);letter-spacing:-.075em;line-height:1.03;font-weight:840;margin-bottom:8px}h2{font-size:1.29rem;line-height:1.13;letter-spacing:-.035em}.intro p:last-child,.card-head p:last-child{color:var(--muted)}
+.intro-actions{display:flex;gap:8px;flex-shrink:0}.primary,.secondary{padding:9px 14px;border:1px solid var(--primary);border-radius:7px;background:var(--primary);color:white;white-space:nowrap;font-weight:725}.primary span{font-size:.77rem;margin-left:4px}.primary:hover{background:#113f80}.secondary{border-color:#9eb0c4;background:#f9fbfe;color:#224265}.secondary:hover{background:#dfebf7}
+.callout{padding:9px 12px;border:1px solid #b2d8d1;background:#e6f4f1;border-radius:6px;color:#24534f;font-size:.88rem;margin-bottom:14px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:15px}.stats>div{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 15px;box-shadow:0 2px 6px #24364f09}.stats small,.stats span{display:block;color:var(--muted);font-size:.84rem}.stats small{font-weight:730}.stats strong{font:780 2.25rem/1.2 var(--mono);letter-spacing:-.08em}
+.workbench{display:grid;grid-template-columns:minmax(240px,.73fr) minmax(0,2fr);gap:13px;align-items:start}.content{display:grid;gap:13px;min-width:0}.card{background:#ffffff;border:1px solid var(--line);border-radius:10px;overflow:hidden;min-width:0;box-shadow:0 4px 14px #2b3c5510}.card-head{padding:15px 16px 13px;border-bottom:1px solid var(--line)}.card-head p:last-child:not(.eyebrow){margin-top:5px;font-size:.88rem}.log-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.scenarios{padding:4px 13px 10px;display:grid;gap:0}.scenario{border:0;border-bottom:1px solid #e4ebf3;background:#fff;color:var(--ink);display:grid;grid-template-columns:auto 1fr;gap:10px;text-align:left;padding:9px 2px;width:100%;border-radius:3px}.scenario:last-child{border-bottom:0}.scenario:hover{background:#f0f7ff}.scenario strong,.scenario small{display:block}.scenario strong{font-size:.88rem}.scenario small{font-size:.77rem;color:var(--muted)}.num{font:800 .69rem var(--mono);color:#3a688c;background:#e7f0f8;border-radius:4px;padding:4px 5px;align-self:start;margin-top:1px}
+.payload{border-top:1px solid var(--line);padding:10px 15px;color:#2b5174;font-size:.81rem}summary{cursor:pointer;font-weight:700}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:290px;overflow:auto;background:#edf3f9;padding:9px;border-radius:6px;font:.73rem/1.4 var(--mono)}
+.filters{display:flex;gap:4px;flex-wrap:wrap}.filters button{border:1px solid #c6d6e5;background:#f4f8fc;color:#345374;border-radius:5px;padding:5px 8px;font-size:.79rem;line-height:1.2}.filters button[aria-pressed=true]{background:#dcecff;border-color:#76a4d5;color:#114984;font-weight:760}
+.events{max-height:355px;overflow:auto}.event{width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;text-align:left;background:#fff;border:0;border-bottom:1px solid #e6edf4;color:var(--ink);padding:9px 14px}.event[aria-current=true]{background:#e8f3ff;box-shadow:3px 0 0 #2460a3 inset}.event:hover{background:#eef6fd}.event strong,.event small{display:block}.event strong{font-size:.88rem}.event small{color:var(--muted);font-size:.74rem;overflow-wrap:anywhere}.event .token,.code{font:740 .77rem var(--mono);color:#315d83;overflow-wrap:anywhere}
+.badge{display:inline-block;padding:3px 6px;border-radius:4px;font:780 .68rem var(--mono);white-space:nowrap;text-transform:uppercase;background:#edf2f8;color:#496680}.badge.accepted{background:#d9f3e7;color:#215c43}.badge.corrected{background:#ddecff;color:#184f93}.badge.rejected{background:#fae3e1;color:#982f30}.badge.duplicate{background:#f8ecd5;color:#765323}
+.empty{padding:19px 16px;color:var(--muted);font-size:.9rem}.detail{padding:14px 16px}.detail .empty{padding:1px 0 5px}.detail h3{margin:0 0 4px;font-size:1.1rem;letter-spacing:-.03em}.detail p{font-size:.86rem;color:var(--muted)}.detail .label{margin-top:9px}.detail ul{padding:0;margin:10px 0 0;list-style:none}.detail li{padding:8px 0;border-top:1px solid #e4ecf4;font-size:.85rem}.detail li strong{display:block}.detail .code{font-size:.75rem}.versions{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:10px;text-align:left}.versions th,.versions td{padding:7px 5px;border-bottom:1px solid #e3edf6}.versions th{font-size:.75rem;color:#425b74}.versions .changed{color:#12528b;font-weight:800}.status{min-height:24px;padding-top:10px;color:#315d83;font-size:.86rem}
+.foot{padding:19px 0;color:#52647c;display:flex;justify-content:space-between;gap:9px;flex-wrap:wrap}.foot a{text-underline-offset:3px}
+@media(max-width:870px){.shell{width:calc(100% - 32px)}.intro{align-items:flex-start;flex-direction:column}.workbench{grid-template-columns:minmax(190px,.83fr) minmax(0,1.45fr)}}
+@media(max-width:620px){.shell{width:calc(100% - 22px)}.intro{padding-top:26px}.workbench{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats>div{padding:9px}.stats strong{font-size:1.8rem}.scenario{padding-block:7px}.log-head{align-items:flex-start}.event{gap:7px;padding-inline:9px}}
+
+</style>
+<script>window.LABRELAY_RECORDING={"scenarios":[{"id":"final","title":"Receive final report","description":"Accept two observations and create revision 1."},{"id":"duplicate","title":"Replay the same message","description":"Same business content; preserve the active revision."},{"id":"broken","title":"Break a result reference","description":"Quarantine a bundle whose second Observation is absent."},{"id":"corrected","title":"Receive a correction","description":"Change one value and promote revision 2."}],"steps":[{"id":"final","payload":"{\n  \"resourceType\": \"Bundle\",\n  \"type\": \"collection\",\n  \"entry\": [\n    {\n      \"resource\": {\n        \"resourceType\": \"DiagnosticReport\",\n        \"id\": \"demo-report-042\",\n        \"identifier\": [\n          {\n            \"system\": \"https://labrelay.example/report-id\",\n            \"value\": \"demo-lab-042\"\n          }\n        ],\n        \"status\": \"final\",\n        \"code\": {\n          \"coding\": [\n            {\n              \"system\": \"https://labrelay.example/codes\",\n              \"code\": \"demo-panel\"\n            }\n          ]\n        },\n        \"subject\": {\n          \"reference\": \"Patient/demo-case-17\"\n        },\n        \"issued\": \"2026-03-04T09:13:00Z\",\n        \"result\": [\n          {\n            \"reference\": \"Observation/demo-a\"\n          },\n          {\n            \"reference\": \"Observation/demo-b\"\n          }\n        ]\n      }\n    },\n    {\n      \"resource\": {\n        \"resourceType\": \"Observation\",\n        \"id\": \"demo-a\",\n        \"status\": \"final\",\n        \"code\": {\n          \"coding\": [\n            {\n              \"system\": \"https://labrelay.example/codes\",\n              \"code\": \"demo-analyte-a\"\n            }\n          ]\n        },\n        \"subject\": {\n          \"reference\": \"Patient/demo-case-17\"\n        },\n        \"valueQuantity\": {\n          \"value\": 42.1,\n          \"unit\": \"demo units\"\n        }\n      }\n    },\n    {\n      \"resource\": {\n        \"resourceType\": \"Observation\",\n        \"id\": \"demo-b\",\n        \"status\": \"final\",\n        \"code\": {\n          \"coding\": [\n            {\n              \"system\": \"https://labrelay.example/codes\",\n              \"code\": \"demo-analyte-b\"\n            }\n          ]\n        },\n        \"subject\": {\n          \"reference\": \"Patient/demo-case-17\"\n        },\n        \"valueQuantity\": {\n          \"value\": 19.8,\n          \"unit\": \"demo units\"\n        }\n      }\n    }\n  ]\n}","receipt":{"sequence":1,"received":"2026-03-04T10:20:01Z","source":"final","outcome":"accepted","key":"demo-lab-042","revision":1,"fingerprint":"7262e38d6c471e81d79d727cbdf6ebc03e4c7cba51dacd97f3654327f9370f99","report":{"key":"demo-lab-042","reportId":"demo-report-042","subject":"Patient/demo-case-17","status":"final","code":"demo-panel","issued":"2026-03-04T09:13:00+00:00","results":[{"id":"demo-a","code":"demo-analyte-a","label":"Demo analyte A","value":42.1,"unit":"demo units"},{"id":"demo-b","code":"demo-analyte-b","label":"Demo analyte B","value":19.8,"unit":"demo units"}]},"issues":[],"relatedSequence":null},"inbox":{"active":[{"sequence":1,"received":"2026-03-04T10:20:01Z","source":"final","outcome":"accepted","key":"demo-lab-042","revision":1,"fingerprint":"7262e38d6c471e81d79d727cbdf6ebc03e4c7cba51dacd97f3654327f9370f99","report":{"key":"demo-lab-042","reportId":"demo-report-042","subject":"Patient/demo-case-17","status":"final","code":"demo-panel","issued":"2026-03-04T09:13:00+00:00","results":[{"id":"demo-a","code":"demo-analyte-a","label":"Demo analyte A","value":42.1,"unit":"demo units"},{"id":"demo-b","code":"demo-analyte-b","label":"Demo analyte B","value":19.8,"unit":"demo units"}]},"issues":[],"relatedSequence":null}],"events":[{"sequence":1,"received":"2026-03-04T10:20:01Z","source":"final","outcome":"accepted","key":"demo-lab-042","revision":1,"fingerprint":"7262e38d6c471e81d79d727cbdf6ebc03e4c7cba51dacd97f3654327f9370f99","report":{"key":"demo-lab-042","reportId":"demo-report-042","subject":"Patient/demo-case-17","status":"final","code":"demo-panel","issued":"2026-03-04T09:13:00+00:00","results":[{"id":"demo-a","code":"demo-analyte-a","label":"Demo analyte A","value":42.1,"unit":"demo units"},{"id":"demo-b","code":"demo-analyte-b","label":"Demo analyte B","value":19.8,"unit":"demo units"}]},"issues":[],"relatedSequence":null}],"accepted":1,"rejected":0,"duplicates":0,"corrections":0}},{"id":"duplicate","payload":"{\n  \"resourceType\": \"Bundle\",\n  \"type\": \"collection\",\n  \"entry\": [\n    {\n      \"resource\": {\n        \"resourceType\": \"Observation\",\n        \"id\": \"demo-b\",\n        \"status\": \"final\",\n        \"code\": {\n          \"coding\": [\n            {\n              \"system\": \"https://labrelay.example/codes\",\n              \"code\": \"demo-analyte-b\"\n            }\n          ]\n        },\n        \"subject\": {\n          \"reference\": \"Patient/demo-case-17\"\n        },\n        \"valueQuantity\": {\n          \"value\": 19.8,\n          \"unit\": \"demo units\"\n        }\n      }\n    },\n    {\n      \"resource\": {\n        \"resourceType\": \"Observation\",\n        \"id\": \"demo-a\",\n        \"status\": \"final\",\n        \"code\": {\n          \"coding\": [\n            {\n              \"system\": \"https://labrelay.example/codes\",\n              \"code\": \"demo-analyte-a\"\n            }\n          ]\n        },\n        \"subject\": {\n          \"reference\": \"Patient/demo-case-17\"\n        },\n        \"valueQuantity\": {\n          \"value\": 42.1,\n          \"unit\": \"demo units\"\n        }\n      }\n    },\n    {\n      \"resource\": {\n        \"resourceType\": \"DiagnosticReport\",\n        \"id\": \"demo-report-042\",\n        \"identifier\": [\n          {\n            \"system\": \"https://labrelay.example/report-id\",\n            \"value\": \"demo-lab-042\"\n          }\n        ],\n        \"status\": \"final\",\n        \"code\": {\n          \"coding\": [\n            {\n              \"system\": \"https://labrelay.example/codes\",\n              \"code\": \"demo-panel\"\n            }\n          ]\n        },\n        \"subject\": {\n          \"reference\": \"Patient/demo-case-17\"\n        },\n        \"issued\": \"2026-03-04T09:13:00Z\",\n        \"result\": [\n          {\n            \"reference\": \"Observation/demo-a\"\n          },\n          {\n            \"reference\": \"Observation/demo-b\"\n          }\n        ]\n      }\n    }\n  ]\n}","receipt":{"sequence":2,"received":"2026-03-04T10:20:02Z","source":"duplicate","outcome":"duplicate","key":"demo-lab-042","revision":1,"fingerprint":"7262e38d6c471e81d79d727cbdf6ebc03e4c7cba51dacd97f3654327f9370f99","report":null,"issues":[],"relatedSequence":1},"inbox":{"active":[{"sequence":1,"received":"2026-03-04T10:20:01Z","source":"final","outcome":"accepted","key":"demo-lab-042","revision":1,"fingerprint":"7262e38d6c471e81d79d727cbdf6ebc03e4c7cba51dacd97f3654327f9370f99","report":{"key":"demo-lab-042","reportId":"demo-report-042","subject":"Patient/demo-case-17","status":"final","code":"demo-panel","issued":"2026-03-04T09:13:00+00:00","results":[{"id":"demo-a","code":"demo-analyte-a","label":"Demo analyte A","value":42.1,"unit":"demo units"},{"id":"demo-b","code":"demo-analyte-b","label":"Demo analyte B","value":19.8,"unit":"demo units"}]},"issues":[],"relatedSequence":null}],"events":[{"sequence":2,"received":"2026-03-04T10:20:02Z","source":"duplicate","outcome":"duplicate","key":"demo-lab-042","revision":1,"fingerprint":"7262e38d6c471e81d79d727cbdf6ebc03e4c7cba51dacd97f3654327f9370f99","report":null,"issues":[],"relatedSequence":1},{"sequence":1,"received":"2026-03-04T10:20:01Z","source":"final","outcome":"accepted","key":"demo-lab-042","revision":1,"fingerprint":"7262e38d6c471e81d79d727cbdf6ebc03e4c7cba51dacd97f3654327f9370f99","report":{"key":"demo-lab-042","reportId":"demo-report-042","subject":"Patient/demo-case-17","status":"final","code":"demo-panel","issued":"2026-03-04T09:13:00+00:00","results":[{"id":"demo-a","code":"demo-analyte-a","label":"Demo analyte A","value":42.1,"unit":"demo units"},{"id":"demo-b","code":"demo-analyte-b","label":"Demo analyte B","value":19.8,"unit":"demo units"}]},"issues":[],"relatedSequence":null}],"accepted":1,"rejected":0,"duplicates":1,"corrections":0}},{"id":"broken","payload":"{\n  \"resourceType\": \"Bundle\",\n  \"type\": \"collection\",\n  \"entry\": [\n    {\n      \"resource\": {\n        \"resourceType\": \"DiagnosticReport\",\n        \"id\": \"demo-report-042\",\n        \"identifier\": [\n          {\n            \"system\": \"https://labrelay.example/report-id\",\n            \"value\": \"demo-lab-042\"\n          }\n        ],\n        \"status\": \"final\",\n        \"code\": {\n          \"coding\": [\n            {\n              \"system\": \"https://labrelay.example/codes\",\n              \"code\": \"demo-panel\"\n            }\n          ]\n        },\n        \"subject\": {\n          \"reference\": \"Patient/demo-case-17\"\n        },\n        \"issued\": \"2026-03-04T09:13:00Z\",\n        \"result\": [\n          {\n            \"reference\": \"Observation/demo-a\"\n          },\n          {\n            \"reference\": \"Observation/demo-b\"\n          }\n        ]\n      }\n    },\n    {\n      \"resource\": {\n        \"resourceType\": \"Observation\",\n        \"id\": \"demo-a\",\n        \"status\": \"final\",\n        \"code\": {\n          \"coding\": [\n            {\n              \"system\": \"https://labrelay.example/codes\",\n              \"code\": \"demo-analyte-a\"\n            }\n          ]\n        },\n        \"subject\": {\n          \"reference\": \"Patient/demo-case-17\"\n        },\n        \"valueQuantity\": {\n          \"value\": 42.1,\n          \"unit\": \"demo units\"\n        }\n      }\n    }\n  ]\n}","receipt":{"sequence":3,"received":"2026-03-04T10:20:03Z","source":"broken","outcome":"rejected","key":null,"revision":null,"fingerprint":null,"report":null,"issues":[{"code":"missing-observation","path":"DiagnosticReport.result[1]","detail":"Referenced Observation is missing from this bundle."}],"relatedSequence":null},"inbox":{"active":[{"sequence":1,"received":"2026-03-04T10:20:01Z","source":"final","outcome":"accepted","key":"demo-lab-042","revision":1,"fingerprint":"7262e38d6c471e81d79d727cbdf6ebc03e4c7cba51dacd97f3654327f9370f99","report":{"key":"demo-lab-042","reportId":"demo-report-042","subject":"Patient/demo-case-17","status":"final","code":"demo-panel","issued":"2026-03-04T09:13:00+00:00","results":[{"id":"demo-a","code":"demo-analyte-a","label":"Demo analyte A","value":42.1,"unit":"demo units"},{"id":"demo-b","code":"demo-analyte-b","label":"Demo analyte B","value":19.8,"unit":"demo units"}]},"issues":[],"relatedSequence":null}],"events":[{"sequence":3,"received":"2026-03-04T10:20:03Z","source":"broken","outcome":"rejected","key":null,"revision":null,"fingerprint":null,"report":null,"issues":[{"code":"missing-observation","path":"DiagnosticReport.result[1]","detail":"Referenced Observation is missing from this bundle."}],"relatedSequence":null},{"sequence":2,"received":"2026-03-04T10:20:02Z","source":"duplicate","outcome":"duplicate","key":"demo-lab-042","revision":1,"fingerprint":"7262e38d6c471e81d79d727cbdf6ebc03e4c7cba51dacd97f3654327f9370f99","report":null,"issues":[],"relatedSequence":1},{"sequence":1,"received":"2026-03-04T10:20:01Z","source":"final","outcome":"accepted","key":"demo-lab-042","revision":1,"fingerprint":"7262e38d6c471e81d79d727cbdf6ebc03e4c7cba51dacd97f3654327f9370f99","report":{"key":"demo-lab-042","reportId":"demo-report-042","subject":"Patient/demo-case-17","status":"final","code":"demo-panel","issued":"2026-03-04T09:13:00+00:00","results":[{"id":"demo-a","code":"demo-analyte-a","label":"Demo analyte A","value":42.1,"unit":"demo units"},{"id":"demo-b","code":"demo-analyte-b","label":"Demo analyte B","value":19.8,"unit":"demo units"}]},"issues":[],"relatedSequence":null}],"accepted":1,"rejected":1,"duplicates":1,"corrections":0}},{"id":"corrected","payload":"{\n  \"resourceType\": \"Bundle\",\n  \"type\": \"collection\",\n  \"entry\": [\n    {\n      \"resource\": {\n        \"resourceType\": \"DiagnosticReport\",\n        \"id\": \"demo-report-042\",\n        \"identifier\": [\n          {\n            \"system\": \"https://labrelay.example/report-id\",\n            \"value\": \"demo-lab-042\"\n          }\n        ],\n        \"status\": \"corrected\",\n        \"code\": {\n          \"coding\": [\n            {\n              \"system\": \"https://labrelay.example/codes\",\n              \"code\": \"demo-panel\"\n            }\n          ]\n        },\n        \"subject\": {\n          \"reference\": \"Patient/demo-case-17\"\n        },\n        \"issued\": \"2026-03-04T10:13:00Z\",\n        \"result\": [\n          {\n            \"reference\": \"Observation/demo-a\"\n          },\n          {\n            \"reference\": \"Observation/demo-b\"\n          }\n        ]\n      }\n    },\n    {\n      \"resource\": {\n        \"resourceType\": \"Observation\",\n        \"id\": \"demo-a\",\n        \"status\": \"corrected\",\n        \"code\": {\n          \"coding\": [\n            {\n              \"system\": \"https://labrelay.example/codes\",\n              \"code\": \"demo-analyte-a\"\n            }\n          ]\n        },\n        \"subject\": {\n          \"reference\": \"Patient/demo-case-17\"\n        },\n        \"valueQuantity\": {\n          \"value\": 44.7,\n          \"unit\": \"demo units\"\n        }\n      }\n    },\n    {\n      \"resource\": {\n        \"resourceType\": \"Observation\",\n        \"id\": \"demo-b\",\n        \"status\": \"corrected\",\n        \"code\": {\n          \"coding\": [\n            {\n              \"system\": \"https://labrelay.example/codes\",\n              \"code\": \"demo-analyte-b\"\n            }\n          ]\n        },\n        \"subject\": {\n          \"reference\": \"Patient/demo-case-17\"\n        },\n        \"valueQuantity\": {\n          \"value\": 19.8,\n          \"unit\": \"demo units\"\n        }\n      }\n    }\n  ]\n}","receipt":{"sequence":4,"received":"2026-03-04T10:20:04Z","source":"corrected","outcome":"corrected","key":"demo-lab-042","revision":2,"fingerprint":"c1bf0182e5570f3e7a889ae2aee54aad46887c251777730d818d470c47f386f3","report":{"key":"demo-lab-042","reportId":"demo-report-042","subject":"Patient/demo-case-17","status":"corrected","code":"demo-panel","issued":"2026-03-04T10:13:00+00:00","results":[{"id":"demo-a","code":"demo-analyte-a","label":"Demo analyte A","value":44.7,"unit":"demo units"},{"id":"demo-b","code":"demo-analyte-b","label":"Demo analyte B","value":19.8,"unit":"demo units"}]},"issues":[],"relatedSequence":1},"inbox":{"active":[{"sequence":4,"received":"2026-03-04T10:20:04Z","source":"corrected","outcome":"corrected","key":"demo-lab-042","revision":2,"fingerprint":"c1bf0182e5570f3e7a889ae2aee54aad46887c251777730d818d470c47f386f3","report":{"key":"demo-lab-042","reportId":"demo-report-042","subject":"Patient/demo-case-17","status":"corrected","code":"demo-panel","issued":"2026-03-04T10:13:00+00:00","results":[{"id":"demo-a","code":"demo-analyte-a","label":"Demo analyte A","value":44.7,"unit":"demo units"},{"id":"demo-b","code":"demo-analyte-b","label":"Demo analyte B","value":19.8,"unit":"demo units"}]},"issues":[],"relatedSequence":1}],"events":[{"sequence":4,"received":"2026-03-04T10:20:04Z","source":"corrected","outcome":"corrected","key":"demo-lab-042","revision":2,"fingerprint":"c1bf0182e5570f3e7a889ae2aee54aad46887c251777730d818d470c47f386f3","report":{"key":"demo-lab-042","reportId":"demo-report-042","subject":"Patient/demo-case-17","status":"corrected","code":"demo-panel","issued":"2026-03-04T10:13:00+00:00","results":[{"id":"demo-a","code":"demo-analyte-a","label":"Demo analyte A","value":44.7,"unit":"demo units"},{"id":"demo-b","code":"demo-analyte-b","label":"Demo analyte B","value":19.8,"unit":"demo units"}]},"issues":[],"relatedSequence":1},{"sequence":3,"received":"2026-03-04T10:20:03Z","source":"broken","outcome":"rejected","key":null,"revision":null,"fingerprint":null,"report":null,"issues":[{"code":"missing-observation","path":"DiagnosticReport.result[1]","detail":"Referenced Observation is missing from this bundle."}],"relatedSequence":null},{"sequence":2,"received":"2026-03-04T10:20:02Z","source":"duplicate","outcome":"duplicate","key":"demo-lab-042","revision":1,"fingerprint":"7262e38d6c471e81d79d727cbdf6ebc03e4c7cba51dacd97f3654327f9370f99","report":null,"issues":[],"relatedSequence":1},{"sequence":1,"received":"2026-03-04T10:20:01Z","source":"final","outcome":"accepted","key":"demo-lab-042","revision":1,"fingerprint":"7262e38d6c471e81d79d727cbdf6ebc03e4c7cba51dacd97f3654327f9370f99","report":{"key":"demo-lab-042","reportId":"demo-report-042","subject":"Patient/demo-case-17","status":"final","code":"demo-panel","issued":"2026-03-04T09:13:00+00:00","results":[{"id":"demo-a","code":"demo-analyte-a","label":"Demo analyte A","value":42.1,"unit":"demo units"},{"id":"demo-b","code":"demo-analyte-b","label":"Demo analyte B","value":19.8,"unit":"demo units"}]},"issues":[],"relatedSequence":null}],"accepted":1,"rejected":1,"duplicates":1,"corrections":1}}],"empty":{"active":[],"events":[],"accepted":0,"rejected":0,"duplicates":0,"corrections":0}};</script>
+</head>
+<body>
+<header class="top">
+ <div class="shell mast"><a class="brand" href="#" aria-label="LabRelay home"><span class="mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M7 11h18M7 21h18m-5-5 5-5-5-5m-8 20-5-5 5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Lab<span class="brand-accent">Relay</span></span></a><span id="mode-label" class="mode-label"><i></i> LOCAL SIMULATION</span></div>
+</header>
+<main class="shell">
+ <section class="intro">
+  <div><p class="eyebrow">01 / INTEROPERABILITY WORKBENCH</p><h1>Laboratory inbox</h1><p>Trace a result from FHIR bundle to accepted report, correction, or quarantine.</p></div>
+  <div class="intro-actions"><button type="button" class="secondary" id="clear">Clear inbox</button><button type="button" class="primary" id="walkthrough">Run full demo <span aria-hidden="true">▶</span></button></div>
+ </section>
+ <div class="callout" role="note"><strong>Synthetic data only.</strong> Read-only replay of four real API responses. No .NET installation needed to view this file.</div>
+ <section class="stats" aria-label="Inbox totals">
+  <div><small>Active reports</small><strong id="active-count">0</strong><span>Current revisions</span></div>
+  <div><small>Rejected</small><strong id="rejected-count">0</strong><span>Quarantined bundles</span></div>
+  <div><small>Duplicates</small><strong id="duplicate-count">0</strong><span>No new revisions</span></div>
+  <div><small>Corrections</small><strong id="corrected-count">0</strong><span>Prior versions preserved</span></div>
+ </section>
+ <section class="workbench" aria-label="Integration tools">
+  <aside class="card simulator">
+   <div class="card-head"><p class="eyebrow">02 / SIMULATOR</p><h2>Inspect a recorded step</h2><p>Each step shows the saved ledger and fixture.</p></div>
+   <div id="scenarios" class="scenarios"></div>
+   <div class="payload"><details><summary>Inspect recorded fixture JSON</summary><pre id="payload-json">No fixture sent yet.</pre></details></div>
+  </aside>
+  <div class="content">
+   <section class="card log" aria-labelledby="events-title">
+    <div class="card-head log-head"><div><p class="eyebrow">03 / INBOX</p><h2 id="events-title">Event ledger</h2></div><div class="filters" aria-label="Filter events" id="filters"><button type="button" data-filter="all" aria-pressed="true">All</button><button type="button" data-filter="rejected" aria-pressed="false">Errors</button><button type="button" data-filter="duplicate" aria-pressed="false">Duplicates</button><button type="button" data-filter="corrected" aria-pressed="false">Corrections</button></div></div>
+    <div id="events" class="events"><p class="empty">No events yet. Run the demo or send a fixture.</p></div>
+   </section>
+   <section class="card inspector" aria-labelledby="detail-title">
+    <div class="card-head"><p class="eyebrow">04 / INSPECTION</p><h2 id="detail-title">Event detail</h2></div>
+    <div id="detail" class="detail"><p class="empty">Select a receipt to inspect its outcome and evidence.</p></div>
+   </section>
+  </div>
+ </section>
+ <p id="status" class="status" role="status"></p>
+</main>
+<footer class="shell foot"><span>LABRELAY / FHIR R4 PORTFOLIO DEMO</span><a href="https://hl7.org/fhir/R4/diagnosticreport.html" target="_blank" rel="noopener noreferrer">HL7 DiagnosticReport reference</a></footer>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const call=(path,init)=>fetch("/api/"+path,init);
+const post={method:"POST",headers:{"Content-Type":"application/json"},body:"{}"};
+const date=new Intl.DateTimeFormat("en-GB",{dateStyle:"medium",timeStyle:"medium",timeZone:"UTC"});
+const time=new Intl.DateTimeFormat("en-GB",{timeStyle:"medium",timeZone:"UTC"});
+const recording=window.LABRELAY_RECORDING;
+let data={active:[],events:[]},scenarios=[],selected=null,filter="all",busy=false;
+
+function el(tag,txt="",cls=""){
+ const n=document.createElement(tag);if(txt)n.textContent=txt;if(cls)n.className=cls;return n;
+}
+function receiptLabel(e){return "EVT-"+String(e.sequence).padStart(3,"0");}
+function sceneLabel(id){return scenarios.find(s=>s.id===id)?.title||"API submission";}
+function message(text){$("status").textContent=text;}
+function badge(e){return el("span",e.outcome,"badge "+e.outcome);}
+function setBusy(next){
+ busy=next;for(const b of document.querySelectorAll(".scenario,#walkthrough,#clear"))b.disabled=busy;
+ $("scenarios").setAttribute("aria-busy",String(next));
+}
+function list(){
+ const view=data.events.filter(e=>filter==="all"||e.outcome===filter);
+ $("events").replaceChildren(...(view.length?view.map(e=>{
+  const button=el("button","","event");button.type="button";button.setAttribute("aria-current",String(selected===e.sequence));
+  const title=el("div");title.append(el("strong",sceneLabel(e.source)),el("small",(e.key??"No active report")+" · "+time.format(new Date(e.received))+" UTC"));
+  button.append(el("span",receiptLabel(e),"token"),title,badge(e));
+  button.addEventListener("click",()=>{selected=e.sequence;list();detail();$("events").children[view.findIndex(x=>x.sequence===e.sequence)]?.focus();});
+  return button;
+ }):[el("p","No events match this view.","empty")]));
+}
+function detail(){
+ const box=$("detail"), e=data.events.find(x=>x.sequence===selected);
+ if(!e){box.replaceChildren(el("p","Select a receipt to inspect its outcome and evidence.","empty"));return;}
+ const title=el("h3",receiptLabel(e)+" · "+sceneLabel(e.source));
+ const eventLine=el("p",date.format(new Date(e.received))+" UTC · ");
+ eventLine.append(badge(e));box.replaceChildren(title,eventLine);
+ const related=data.events.find(x=>x.sequence===e.relatedSequence);
+ if(e.outcome==="duplicate"&&related){
+  box.append(el("p","Matches "+receiptLabel(related)+", revision "+related.revision+". No new report version was written.","label"));
+  box.append(el("p","SHA-256 "+e.fingerprint,"code label"));
+ }
+ if(e.issues.length){
+  const issues=el("ul");
+  for(const issue of e.issues){
+   const item=el("li");item.append(el("strong",issue.code),el("code",issue.path,"code"),el("p",issue.detail));issues.append(item);
+  }
+  box.append(issues);
+  if(related)box.append(el("p","Active revision unchanged. See "+receiptLabel(related)+".","label"));
+ }
+ if(!e.report)return;
+ const r=e.report;
+ box.append(el("p",r.key+" · revision "+e.revision+" · "+r.subject,"label"));
+ box.append(el("p","FHIR status "+r.status+" · issued "+date.format(new Date(r.issued))+" UTC","label"));
+ const table=el("table","","versions");
+ const columns=related?.report?["Observation","Previous","Current"]:["Observation","Value"];
+ const head=el("thead"), hr=el("tr");
+ for(const col of columns){const th=el("th",col);th.scope="col";hr.append(th);}
+ head.append(hr);table.append(head);
+ const body=el("tbody");
+ const before=new Map((related?.report?.results??[]).map(x=>[x.code,x]));
+ const after=new Map(r.results.map(x=>[x.code,x]));
+ for(const code of new Set([...after.keys(),...before.keys()])){
+  const prior=before.get(code), result=after.get(code), tr=el("tr");
+  tr.append(el("td",(result??prior).label));
+  if(related?.report)tr.append(el("td",prior?prior.value+" "+prior.unit:"Not present"));
+  tr.append(el("td",result?result.value+" "+result.unit:"Removed",related?.report&&prior?.value!==result?.value?"changed":""));
+  body.append(tr);
+ }
+ table.append(body);box.append(table);
+}
+function apply(newData,sequence){
+ data=newData;if(sequence!==undefined)selected=sequence;
+ $("active-count").textContent=data.active.length;
+ $("rejected-count").textContent=data.rejected;
+ $("duplicate-count").textContent=data.duplicates;
+ $("corrected-count").textContent=data.corrections;
+ list();detail();
+}
+async function refresh(sequence){
+ const response=await call("inbox");if(!response.ok)throw Error("Inbox request failed.");
+ apply(await response.json(),sequence);
+}
+async function fixture(id){
+ if(recording){
+  const step=recording.steps.find(s=>s.id===id);
+  if(!step)throw Error("Fixture not in the recorded walkthrough.");
+  $("payload-json").textContent=step.payload;
+  filter="all";renderFilters();apply(step.inbox,step.receipt.sequence);
+  message(receiptLabel(step.receipt)+" recorded as "+step.receipt.outcome+".");
+  return step.receipt;
+ }
+ const res=await call("fixtures/"+id,post);
+ if(![200,201,422].includes(res.status))throw Error("Could not run fixture ("+res.status+").");
+ const e=await res.json();
+ const payload=await call("fixtures/"+id);
+ if(payload.ok)$("payload-json").textContent=await payload.text();
+ filter="all";renderFilters();await refresh(e.sequence);
+ message(receiptLabel(e)+" recorded as "+e.outcome+".");
+ return e;
+}
+async function operate(fn){
+ if(busy)return;
+ setBusy(true);
+ try{await fn();}catch(e){message(e.message||"Something went wrong.");}
+ finally{setBusy(false);}
+}
+function renderFilters(){
+ for(const button of $("filters").querySelectorAll("button"))button.setAttribute("aria-pressed",String(button.dataset.filter===filter));
+}
+$("filters").addEventListener("click",e=>{
+ const button=e.target.closest("[data-filter]");if(!button)return;
+ filter=button.dataset.filter;renderFilters();list();
+});
+$("walkthrough").addEventListener("click",()=>operate(async()=>{
+ if(!recording&&data.events.length&&!window.confirm("Clear existing demo events and run the four-step scenario?"))return;
+ if(!recording){const reset=await call("demo/reset",post);if(!reset.ok)throw Error("Could not reset the inbox.");}
+ for(const key of ["final","duplicate","broken","corrected"])await fixture(key);
+ message("Walkthrough complete: accepted, deduplicated, quarantined, corrected.");
+}));
+$("clear").addEventListener("click",()=>operate(async()=>{
+ if(recording){filter="all";renderFilters();$("payload-json").textContent="No fixture selected.";apply(recording.empty,null);message("Replay reset.");return;}
+ if(!data.events.length||!window.confirm("Clear all synthetic inbox events?"))return;
+ const reset=await call("demo/reset",post);if(!reset.ok)throw Error("Could not reset the inbox.");
+ filter="all";renderFilters();$("payload-json").textContent="No fixture sent yet.";await refresh(null);message("Inbox cleared.");
+}));
+operate(async()=>{
+ if(recording){
+  $("mode-label").textContent="RECORDED .NET RUN";
+  $("clear").textContent="Rewind";
+  $("walkthrough").textContent="Replay full demo";
+  scenarios=recording.scenarios;
+ }else{
+  const res=await call("fixtures");if(!res.ok)throw Error("Simulator unavailable.");
+  scenarios=await res.json();
+ }
+ $("scenarios").replaceChildren(...scenarios.map((scene,i)=>{
+  const button=el("button","","scenario");button.type="button";
+  const meta=el("span");meta.append(el("strong",scene.title),el("small",scene.description));
+  button.append(el("span",String(i+1).padStart(2,"0"),"num"),meta);
+  button.addEventListener("click",()=>operate(()=>fixture(scene.id)));
+  return button;
+ }));
+ if(recording)apply(recording.empty,null);else await refresh();
+});
+
+</script>
+</body>
+</html>

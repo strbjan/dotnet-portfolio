@@ -6,6 +6,7 @@ Small, runnable projects in **C# / ASP.NET Core** and **SwiftUI**. The screensho
 
 | Project | What to look for | Review |
 | --- | --- | --- |
+| **LabRelay** | Inspect a synthetic FHIR R4 lab result, duplicate, rejected reference and correction with version history. | [No-install replay](https://raw.githubusercontent.com/strbjan/dotnet-portfolio/main/LabRelay/docs/demo.html) · [Code](LabRelay/) · [Integration checks](LabRelay/scripts/smoke.py) |
 | **Incident Replay** | Trace a fictional checkout failure across four application and system logs on a single UTC timeline. | [Screenshot](IncidentReplay/docs/dashboard.png) · [Parser](IncidentReplay/LogParser.cs) · [Tests](IncidentReplay/tests/) |
 | **Crate Index** | Compare landed vinyl prices against a budget. Separate local collection import, exact-cent arithmetic and optional cover lookup. | [Screenshot](VinylLedger/docs/screenshot.png) · [Code](VinylLedger/) · [Tests](VinylLedger/tests/) |
 | **ApplyDesk** | Track applications through five states, inspect transitions and export a spreadsheet-safe CSV. | [Screenshot](ApplyDesk/docs/dashboard.png) · [Code](ApplyDesk/) · [Tests](ApplyDesk/tests/) |
@@ -14,6 +15,8 @@ Small, runnable projects in **C# / ASP.NET Core** and **SwiftUI**. The screensho
 | **Mac Audio Mixer (preview)** | Native macOS menu-bar mixer with device controls and an opt-in experimental route for one audio app. | [Source, test procedure and limitations](MacAudioMixer/) |
 
 ## What a 60-second walkthrough looks like
+
+**LabRelay:** Open the recorded demo, then inspect EVT-003 for the failed observation reference and EVT-004 for the old and new values. Replay uses synthetic .NET API output; the local app also accepts synthetic bundles over HTTP.
 
 **Incident Replay:** Load the fictional demo and select the highlighted trace. Compare the database connection wait with the gateway error. The raw inspector shows timestamps, sources and the common trace ID, while the UI distinguishes correlation from a proven cause.
 
