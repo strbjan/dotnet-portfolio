@@ -13,7 +13,7 @@ internal static class Program
             return RunService(int.Parse(parent)).GetAwaiter().GetResult();
         if(args is ["--verify",var proof])
             return VerifyAsync(proof).GetAwaiter().GetResult();
-        return AppBuilder.Configure<App>().UsePlatformDetect().StartWithClassicDesktopLifetime(args);
+        return AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont().StartWithClassicDesktopLifetime(args);
     }
 
     private static async Task<int> RunService(int parentId)

@@ -12,6 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="../LabRelay/LabRelay.csproj" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
     <AvaloniaResource Include="Assets/LabRelay.png" />
   </ItemGroup>

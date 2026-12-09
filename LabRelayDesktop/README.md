@@ -7,6 +7,8 @@ from their separate SQLite databases. The app deliberately creates an outage
 and an acknowledgement lost after commit. The same delivery ID can be retried
 without storing a duplicate result at the practice.
 
+![LabRelay Desktop showing the lost-acknowledgement checkpoint and the committed practice row](Assets/workbench.webp)
+
 ### Download
 
 | Platform | Download | Start |
@@ -42,7 +44,7 @@ requires a per-run request token, and creates fresh temporary databases
 containing synthetic fixtures. On normal finish it stops the children and
 removes the demo files. Per-run checkpoints stay in the window so reviewers
 can inspect evidence at their own pace. The desktop launch mode does not serve
-the browser UI or enable the arbitrary file-import endpoint.
+the browser UI or enable direct raw-bundle intake.
 
 ### Build or verify
 
