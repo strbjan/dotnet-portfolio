@@ -1,0 +1,59 @@
+name: FreeSize macOS release
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/freesize-macos.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: freesize-macos-release
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 18
+    env:
+      RELEASE_TAG: freesize-v1.0.0
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out authorized release revision
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run read-only scanner fixtures
+        run: bash FreeSizeMac/test.sh
+      - name: Build universal macOS app and disk image
+        shell: bash
+        run: |
+          set -euo pipefail
+          build="$RUNNER_TEMP/freesize"
+          bash FreeSizeMac/build.sh "$build/arm" arm64
+          bash FreeSizeMac/build.sh "$build/intel" x86_64
+          app="$build/arm/FreeSize.app"
+          lipo -create "$app/Contents/MacOS/FreeSize" "$build/intel/FreeSize.app/Contents/MacOS/FreeSize" -output "$build/FreeSize"
+          mv "$build/FreeSize" "$app/Contents/MacOS/FreeSize"
+          chmod +x "$app/Contents/MacOS/FreeSize"
+          codesign --force --sign - "$app"
+          codesign --verify --strict "$app"
+          lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/FreeSize"
+          mkdir "$build/image"
+          ditto "$app" "$build/image/FreeSize.app"
+          ln -s /Applications "$build/image/Applications"
+          hdiutil create -quiet -volname FreeSize -srcfolder "$build/image" -format UDZO "$build/FreeSize-macOS.dmg"
+          hdiutil verify "$build/FreeSize-macOS.dmg"
+          cd "$build"
+          shasum -a 256 FreeSize-macOS.dmg > SHA256SUMS.txt
+      - name: Publish new release without overwriting existing assets
+        shell: bash
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Release already exists; no files replaced."
+            exit 0
+          fi
+          gh release create "$RELEASE_TAG" "$RUNNER_TEMP/freesize/FreeSize-macOS.dmg" "$RUNNER_TEMP/freesize/SHA256SUMS.txt" \
+            --target "$GITHUB_SHA" --title "FreeSize v1.0.0 for macOS" \
+            --notes "Open the disk image and drag FreeSize to Applications. Universal build for Apple Silicon and Intel; requires macOS 13+. This portfolio build is ad-hoc signed, not Apple Developer ID notarized. The app scans folders read-only and has no network dependency."
