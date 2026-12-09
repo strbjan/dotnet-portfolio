@@ -110,7 +110,7 @@ sealed class WishlistImages(string directory)
         }
     }
 
-    internal void Save(Guid id, byte[] bytes)
+    internal bool Save(Guid id, byte[] bytes, bool overwrite = true)
     {
         if (bytes.Length > CollectionCovers.MaximumBytes || CollectionCovers.TypeOf(bytes) is null)
             throw new InvalidDataException("Invalid wishlist cover.");
@@ -118,9 +118,11 @@ sealed class WishlistImages(string directory)
         {
             Directory.CreateDirectory(root);
             var path = PathFor(id);
+            if (!overwrite && File.Exists(path)) return false;
             var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try { File.WriteAllBytes(temporary, bytes); File.Move(temporary, path, overwrite: true); }
             finally { if (File.Exists(temporary)) File.Delete(temporary); }
+            return true;
         }
     }
     internal void Delete(Guid id) { lock (gate) { if (Directory.Exists(root)) File.Delete(PathFor(id)); } }

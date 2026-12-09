@@ -289,3 +289,12 @@ async function findCovers() {
     message.textContent = summary() + end;
   }
 }
+
+document.addEventListener("crate-collection-added", async event => {
+  const row = event.detail;
+  const message = `„${row.title}“ zur Sammlung hinzugefügt.`;
+  $("collection-search").value = "";
+  coverRevision++;
+  try { await load(); status(message); }
+  catch { status(message + " Ansicht konnte nicht aktualisiert werden.", true); }
+});

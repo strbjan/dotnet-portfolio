@@ -169,6 +169,7 @@ def main():
                 page.route("**/api/records", lambda route: mock_record_creation(route) if route.request.method == "POST" else route.continue_())
                 page.get_by_role("button", name="Platte hinzufügen", exact=False).click()
                 assert not started
+                expect(page.get_by_role("button", name="Fehlende Cover suchen")).to_be_disabled()
                 page.get_by_text("Album online suchen", exact=True).click()
                 assert not started
                 page.get_by_role("searchbox", name="Online-Albumtitel").fill("Modal Soul")
@@ -186,11 +187,55 @@ def main():
                 assert saves[0]["albumPick"] == album_token and saves[0]["budget"] == 5600
                 page.get_by_role("button", name="Sammlung", exact=True).click()
                 expect(page.get_by_text("Februar 2025")).to_be_visible()
+                added = []
+
+                def mock_add_to_collection(route):
+                    data = route.request.post_data_json
+                    added.append(data.copy())
+                    data.pop("albumPick")
+                    row = request("/api/collection/manual", "POST", data, expected=201)
+                    route.fulfill(status=201, json=row)
+
+                page.route("**/api/collection/manual", mock_add_to_collection)
+                page.get_by_role("button", name="Platte hinzufügen", exact=False).click()
+                expect(page.get_by_role("heading", name="Zur Sammlung hinzufügen")).to_be_visible()
+                expect(page.locator('[name="budget"]')).to_have_count(0)
+                page.get_by_text("Album online suchen", exact=True).click()
+                page.get_by_role("searchbox", name="Online-Albumtitel").fill("Modal Soul")
+                page.get_by_role("button", name="Modal Soul Nujabes", exact=False).click()
+                page.locator('[name="purchaseMonth"]').fill("2022-01")
+                page.get_by_role("button", name="Speichern").click()
+                expect(page.get_by_text("„Modal Soul“ zur Sammlung hinzugefügt.")).to_be_visible()
+                expect(page.get_by_text("Jänner 2022")).to_be_visible()
+                assert added[0]["albumPick"] == album_token and "budget" not in added[0]
+                expect(page.get_by_text("Februar 2025")).to_be_visible()
+                page.unroute("**/api/collection/manual")
+                page.get_by_role("button", name="Platte hinzufügen", exact=False).click()
+                page.locator('[name="title"]').fill("Katalogtest")
+                page.locator('[name="artist"]').fill("Fiktiver Artist")
+                page.get_by_role("button", name="Speichern").click()
+                expect(page.get_by_text("„Katalogtest“ zur Sammlung hinzugefügt.")).to_be_visible()
+                page.get_by_role("button", name="Wunschregal", exact=True).click()
+                expect(page.locator("#wishlist-view").get_by_text("Katalogtest", exact=True)).to_have_count(0)
+                wanted_calls = []
+                real_item = next(row for row in request("/api/records") if row["title"] == "Modal Soul")
+
+                def mock_backfill(route):
+                    wanted_calls.append(route.request.url)
+                    route.fulfill(json={"status":"unmatched"})
+
+                page.route("**/api/records/*/cover/resolve", mock_backfill)
+                expect(page.get_by_text("Fiktive Beispielplatten", exact=False)).to_be_visible()
+                assert not wanted_calls
+                page.get_by_role("button", name="Fehlende Cover suchen").click()
+                expect(page.locator("#wishlist-cover-status")).to_contain_text("1 / 1 geprüft")
+                expect(page.locator("#wishlist-cover-status")).to_contain_text("1 ohne eindeutiges Cover")
+                assert len(wanted_calls) == 1 and real_item["id"] in wanted_calls[0]
                 assert not errors, errors
                 browser.close()
         finally:
             stop(process)
-    print("Crate Index Chromium flow passed (demo, filter, search, price preview, CRUD, reload, cover replacement, automatic-cover opt-in, Modal Soul wishlist picker, mobile width).")
+    print("Crate Index Chromium flow passed (demo, filter, search, price preview, CRUD, reload, cover replacement, automatic-cover opt-in, Modal Soul picker, standalone collection add, wishlist backfill, mobile width).")
 
 
 if __name__ == "__main__":

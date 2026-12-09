@@ -7,12 +7,13 @@ using Microsoft.VisualBasic.FileIO;
 
 static class CollectionApi
 {
-    internal static void MapCollection(this WebApplication app, string directory)
+    internal static void MapCollection(this WebApplication app, string directory, WishlistPicker picker)
     {
         var store = new CollectionStore(directory);
         var covers = new CollectionCovers(directory, store);
         covers.Map(app);
         AutoCovers.Map(app, store, covers, directory);
+        ManualCollection.Map(app, store, covers, picker);
         app.MapGet("/api/collection", () => store.List().Select(row => row with { HasCover = covers.Exists(row.Key) }));
         app.MapPost("/api/collection/import", (ImportInput input) =>
         {
@@ -181,6 +182,17 @@ sealed class CollectionStore
             }
             if (added != 0 || updated != 0) Save(next);
             return new(added, updated, unchanged, duplicates, rows.Count);
+        }
+    }
+
+    public bool TryAdd(ManualCollectionInput input, CollectionEntry entry)
+    {
+        lock (gate)
+        {
+            if (rows.ContainsKey(entry.Key) || rows.Values.Any(row => input.Matches(row))) return false;
+            var next = new Dictionary<string, CollectionEntry>(rows) { [entry.Key] = entry };
+            Save(next);
+            return true;
         }
     }
 

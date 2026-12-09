@@ -55,6 +55,8 @@ In **Sammlung**, click **Cover automatisch finden** to look up all blank cover s
 
 The server sends the album title to Wikidata and compares the reported artist locally. It only requests an image when the public data identifies one unambiguous MusicBrainz album release group, ignoring singles and uncertain results. Cover Art Archive / Internet Archive receive only the public release-group ID or its image path. No CSV, purchase months, Discogs collection IDs, account details, or purchase information are transmitted. The result is a release-group image, not guaranteed to match every individual pressing. No image is shown when metadata is ambiguous, a service is temporarily unavailable, or no cover is provided.
 
+A small set of artist-and-title pairs with historically ambiguous metadata uses verified MusicBrainz album IDs and an alternate release image URL where needed. No cover images are embedded in the repository.
+
 Provider responses are bounded by byte/time limits; redirects are HTTPS and restricted to Cover Art Archive / Internet Archive domains; saved files pass the same raster checks as manual uploads. Batches query one release at a time; recent definitive misses are cached in memory. To run deterministic provider checks without making any public requests:
 
 ```sh
@@ -66,3 +68,9 @@ dotnet run --project tests/ResolverChecks/VinylLedger.ResolverTests.csproj
 Choose **Platte hinzufügen → Album online suchen** and type the album title (for example **Modal Soul**). Suggestions appear after a brief pause once you type three characters; Enter or **Alben suchen** searches immediately. Each suggestion includes the verified album and artist, plus a release year and small cover when public metadata is available. Select a result and enter the budget; you can also enter albums manually without accessing any provider.
 
 Only the text typed in the online title field is sent to Wikidata. Cover Art Archive / Internet Archive receive the public release-group ID or its image path. For a known alternate edition, the public release ID may be used. The app does not search merely because the form is opened. Picked covers are stored separately under `wishlist-covers/`; trying the album picker never changes records or covers in **Sammlung**. As elsewhere, archive art is for a release group, not a guarantee of matching the sleeve of a particular pressing.
+
+### Add individual records and fill old wishlist covers
+
+**Sammlung → Platte hinzufügen** works without a CSV. Use the same optional online album picker or enter the title and artist manually. The purchase month is optional and is never inferred from release year or Discogs date added. To distinguish pressings, enter a different catalog number or edition. Matches are rejected rather than overwriting existing collection entries.
+
+In **Wunschregal**, **Fehlende Cover suchen** is an explicit action for existing records with missing artwork. It uses the documented title-only Wikidata / Cover Art Archive flow, with the artist compared locally, and leaves uncertain matches blank. Existing photos and fictional demo sleeves are never replaced. Unlike the separately opt-in collection import setting, the wishlist lookup never starts automatically.

@@ -224,3 +224,5 @@ dialog::backdrop { background: #1716118a }
 .album-result-names { min-width: 0; display: grid; overflow-wrap: anywhere; line-height: 1.24; font-size: .86rem }
 .album-result-names span, .album-result-select { color: var(--dim); font-size: .72rem }
 .album-selected { margin: 0 0 11px; background: #e6ebc9; border-left: 3px solid #6c7635; padding: 6px 8px; font-size: .81rem }
+.collection-heading #collection-add { margin-top: 12px }
+.wishlist-cover-tools { border-bottom-color: var(--ink) }

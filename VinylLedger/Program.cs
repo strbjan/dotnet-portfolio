@@ -34,7 +34,9 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 var albums = WishlistPicker.Map(app);
 var wishlistArt = new WishlistImages(directory);
-app.MapGet("/api/records", () => store.Read().Select(row => row with { HasAlbumCover = wishlistArt.Exists(row.Id) }));
+WishlistBackfill.Map(app, store, wishlistArt);
+app.MapGet("/api/records", () => store.Read().Select(row => row with
+    { HasAlbumCover = wishlistArt.Exists(row.Id), IsDemo = Demo.IsExample(row) }));
 app.MapGet("/api/records/{id:guid}/cover", (Guid id) =>
 {
     if (!store.Read().Any(row => row.Id == id)) return Results.NotFound();
@@ -85,7 +87,7 @@ app.MapPut("/api/records/{id:guid}", (Guid id, RecordInput input) =>
     {
         var changed = input.Materialize(row.Id, row.Offers);
         discardCover = changed.Title != row.Title || changed.Artist != row.Artist;
-        return (discardCover ? changed : changed with { AlbumYear = row.AlbumYear, AlbumEntity = row.AlbumEntity }, Results.NoContent());
+        return (discardCover ? changed : changed with { AlbumYear = row.AlbumYear, AlbumEntity = row.AlbumEntity, IsDemo = Demo.IsExample(row) }, Results.NoContent());
     });
     if (discardCover) wishlistArt.Delete(id);
     return result;
@@ -118,7 +120,7 @@ app.MapDelete("/api/records/{id:guid}/offers/{offerId:guid}", (Guid id, Guid off
     EditRecord(id, row => row.Offers.Any(offer => offer.Id == offerId)
         ? (row with { Offers = row.Offers.Where(offer => offer.Id != offerId).ToArray() }, Results.NoContent())
         : (null, Results.NotFound())));
-app.MapCollection(directory);
+app.MapCollection(directory, albums);
 app.Run();
 
 IResult EditRecord(Guid id, Func<RecordRow, (RecordRow? Row, IResult Result)> edit) => store.Mutate(rows =>
@@ -149,6 +151,18 @@ sealed class CrateStore
     }
 
     public RecordRow[] Read() { lock (gate) return [.. rows]; }
+
+    public RecordRow? Get(Guid id) { lock (gate) return rows.Find(row => row.Id == id); }
+
+    public bool SaveIfCurrent(RecordRow expected, Func<bool> save)
+    {
+        lock (gate)
+        {
+            var current = rows.Find(row => row.Id == expected.Id);
+            return current is not null && current.Title == expected.Title &&
+                current.Artist == expected.Artist && save();
+        }
+    }
 
     public IResult Mutate(Func<List<RecordRow>, (bool Save, IResult Result)> action)
     {

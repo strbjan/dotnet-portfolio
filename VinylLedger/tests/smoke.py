@@ -122,6 +122,10 @@ def main():
             demo_records = request("/api/records")
             assert len(demo_records) == 4 and len(demo_records[0]["offers"]) == 3
             assert demo_records[0]["offers"][0]["total"] == 5090
+            assert all(row["isDemo"] for row in demo_records)
+            demo_lookup = "/api/records/" + demo_records[0]["id"] + "/cover/resolve"
+            assert request(demo_lookup, "POST") == {"status": "demo"}
+            request(demo_lookup, "POST", expected=403, extra={"Origin": "https://example.org"})
             snapshot = request("/api/records")
             header = "Catalog#,Artist,Title,Label,Format,Rating,Released,release_id,CollectionFolder,Date Added,Purchase Month"
             csv = header + '\nAA-001,"Test, Band","Signal, Side A",Example,"Vinyl, LP",5,1998,90001,Test,2025-03-16,2024-12'
@@ -173,6 +177,19 @@ def main():
             request(cover, expected=404)
             assert request("/api/collection")[0]["purchaseMonth"] == "2025-01"
             request(cover, "POST", png(), expected=204)
+            add = "/api/collection/manual"
+            manual = {"artist":"Fictional Artist", "title":"Manual Collection Entry", "format":"2×LP",
+                      "catalog":"FIC-001", "purchaseMonth":"2023-10"}
+            request(add, "POST", manual, expected=403, extra={"Origin": "https://example.org"})
+            request(add, "POST", {**manual, "purchaseMonth":"2023-13"}, expected=400)
+            row = request(add, "POST", manual, expected=201)
+            assert row["key"].startswith("manual:") and row["releaseId"] == "" and row["purchaseMonth"] == "2023-10"
+            request(add, "POST", {**manual, "purchaseMonth":"2024-01"}, expected=409)
+            assert next(item for item in request("/api/collection") if item["key"] == row["key"])["purchaseMonth"] == "2023-10"
+            request(add, "POST", {"artist":"Test, Band","title":"Signal, Side A"}, expected=409)
+            alternate = request(add, "POST", {**manual, "catalog":"FIC-002","purchaseMonth":""}, expected=201)
+            assert alternate["purchaseMonth"] == "" and alternate["key"] != row["key"]
+            assert request("/api/records") == snapshot
             request("/api/collection", "DELETE", expected=204)
             assert not list((Path(directory) / "covers").glob("*.cover"))
             assert request("/api/collection") == []

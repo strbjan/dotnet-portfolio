@@ -16,14 +16,20 @@ sealed partial class CoverResolver(HttpClient http)
     private static readonly HashSet<string> Albums = ["Q482994", "Q208569", "Q222910"];
     private const int JsonLimit = 2 * 1024 * 1024;
 
-    internal async Task<CoverResolution> Resolve(string title, string artist, CancellationToken cancellation)
+    internal async Task<CoverResolution> Resolve(string title, string artist, CancellationToken cancellation, bool useAlternateCover = false)
     {
         if (title.Length is 0 or > 180 || artist.Length is 0 or > 180)
             return new("unmatched");
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-        limit.CancelAfter(TimeSpan.FromSeconds(18));
+        limit.CancelAfter(TimeSpan.FromSeconds(useAlternateCover ? 28 : 18));
         try
         {
+            if (KnownAlbumCovers.Match(title, artist) is { } known)
+            {
+                var knownImage = await Preview(known.Group, limit.Token);
+                return knownImage is null ? new("unavailable") : new("found") { Image = knownImage };
+            }
+
             using var search = await Wiki("action=wbsearchentities&language=en&uselang=en&type=item&limit=20&search=" +
                 Uri.EscapeDataString(SearchTitle(title, artist)), limit.Token);
             var results = Array(search.RootElement, "search");
@@ -53,7 +59,7 @@ sealed partial class CoverResolver(HttpClient http)
             if (matching.Length == 0) return new("unmatched");
             if (matching.Length != 1) return new("ambiguous");
 
-            var image = await Archive(matching[0], limit.Token);
+            var image = useAlternateCover ? await Preview(matching[0], limit.Token) : await Archive(matching[0], limit.Token);
             return image is null ? new("unavailable") : new("found") { Image = image };
         }
         catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
@@ -141,7 +147,7 @@ sealed partial class CoverResolver(HttpClient http)
         // This MusicBrainz-verified alternate release has the corresponding front cover on a separate IA CDN.
         // https://musicbrainz.org/release/7bbec021-3923-485c-b322-6fc5fcee452e/cover-art
         var alternate = group == Guid.Parse("bd62a5df-6643-3aef-b129-9d4e6e296022")
-            ? new Uri("https://coverartarchive.org/release/7bbec021-3923-485c-b322-6fc5fcee452e/front-250") : null;
+            ? new Uri("https://coverartarchive.org/release/7bbec021-3923-485c-b322-6fc5fcee452e/front-250") : KnownAlbumCovers.Alternate(group);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         limit.CancelAfter(TimeSpan.FromSeconds(8));
         try

@@ -36,6 +36,11 @@
       <div class="summary mono" aria-live="polite"><span id="record-count">00 Platten</span><span id="offer-count">00 Angebote</span></div>
     </div>
     <p id="status" class="notice" role="status" hidden></p>
+    <section id="wishlist-cover-tools" class="auto-covers wishlist-cover-tools" aria-labelledby="wishlist-covers-title" hidden>
+      <div><h3 id="wishlist-covers-title">Fehlende Cover im Wunschregal</h3><p>Beim Start geht der Albumtitel an Wikidata. Artist-Abgleich bleibt lokal; Cover Art Archive / Internet Archive erhält nur eine öffentliche Album-ID. Vorhandene Cover bleiben unverändert.</p><p id="wishlist-demo-note" hidden>Fiktive Beispielplatten behalten ihre gezeichneten Cover und werden übersprungen.</p></div>
+      <div class="auto-cover-actions"><button class="action ink compact" id="find-wishlist-covers" type="button" disabled>Fehlende Cover suchen</button><button class="action compact" id="stop-wishlist-covers" type="button" hidden>Stoppen</button></div>
+      <div class="auto-progress" id="wishlist-cover-progress" hidden><label class="sr" for="wishlist-cover-meter">Fortschritt im Wunschregal</label><progress id="wishlist-cover-meter" max="1" value="0"></progress><p id="wishlist-cover-status" role="status"></p></div>
+    </section>
     <div class="empty" id="empty" hidden>
       <img src="/art/mark.svg" width="50" height="50" alt="">
       <h3>Noch ist die Kiste leer.</h3>
@@ -55,6 +60,7 @@
         <p class="mono kicker"><span>02</span> &nbsp; / &nbsp; DIE PLATTENSAMMLUNG</p>
         <h1 id="collection-title">Deine <em>Sammlung.</em></h1>
         <p class="intro">Importiere deinen Discogs-Export und finde Pressungen in deinem Regal. Die Datei bleibt in dieser lokalen App.</p>
+        <button id="collection-add" class="action ink" type="button"><b aria-hidden="true">+</b> Platte hinzufügen</button>
       </header>
       <section class="import-card" aria-labelledby="import-title">
         <div><h2 id="import-title">Discogs-CSV importieren</h2><p>Beim erneuten Import werden vorhandene Pressungen nicht doppelt angelegt. Eine optionale Spalte <code>Purchase Month</code> (JJJJ-MM) ergänzt den Kaufmonat. <strong>Date Added</strong> ist nicht das Kaufdatum.</p></div>
@@ -105,6 +111,13 @@
     <label class="wide">Ausgabe <small>optional</small><input name="format" maxlength="120" placeholder="z. B. 2×LP · 1996 Pressung"></label>
     <label>Max. Gesamtpreis in €<input name="budget" inputmode="decimal" placeholder="68,00" required maxlength="12"></label>
     <label>Coverstil<select name="art"><option value="sun">Sonnenuntergang</option><option value="wave">Wellen</option><option value="grid">Nachtschicht</option><option value="groove">Rille</option></select></label>
+  </template>
+  <template id="collection-fields">
+    <label>Titel<input name="title" maxlength="90" autocomplete="off" required></label>
+    <label>Artist<input name="artist" maxlength="90" autocomplete="off" required></label>
+    <label>Ausgabe <small>optional</small><input name="format" maxlength="120" placeholder="z. B. 2×LP · 2005 Pressung"></label>
+    <label>Katalognummer <small>optional</small><input name="catalog" maxlength="90" placeholder="z. B. HOR-000"></label>
+    <label class="wide">Kaufmonat <small>optional</small><input name="purchaseMonth" maxlength="7" placeholder="JJJJ-MM" pattern="[0-9]{4}-[0-9]{2}" title="JJJJ-MM, zum Beispiel 2025-02"></label>
   </template>
   <template id="offer-fields">
     <label>Shop / Verkäufer<input name="seller" maxlength="80" autocomplete="off" required></label>

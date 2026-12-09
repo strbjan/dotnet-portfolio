@@ -4,6 +4,7 @@ const grades = ["M", "NM", "VG+", "VG", "G+", "G", "F", "P", "?"];
 const artwork = new Set(["sun", "wave", "grid", "groove"]);
 const dialog = $("modal"), form = $("form");
 let records = [], current, ready = false, busy = false, setup, minimum = "";
+let wishlistSearch = null, wishlistCoverRevision = 0;
 
 const money = cents => labelDate.format(cents / 100);
 const editMoney = value => (value / 100).toFixed(2).replace(".", ",");
@@ -30,7 +31,7 @@ function img(record) {
   const result = node("img", "cover");
   result.alt = "";
   const fallback = "/art/" + (artwork.has(record.art) ? record.art : "groove") + ".svg";
-  result.src = record.hasAlbumCover ? `/api/records/${record.id}/cover` : fallback;
+  result.src = record.hasAlbumCover ? `/api/records/${record.id}/cover?v=${wishlistCoverRevision}` : fallback;
   if (record.hasAlbumCover) result.addEventListener("error", () => { result.src = fallback; }, {once:true});
   result.width = result.height = 52;
   return result;
@@ -61,10 +62,10 @@ function budgetDelta(delta) {
     `${money(-delta)} über Budget` : "Genau im Budget";
 }
 
-async function api(path, method = "GET", data) {
+async function api(path, method = "GET", data, signal) {
   const headers = { "X-Crate-Index": "1" };
   if (data) headers["Content-Type"] = "application/json";
-  const response = await fetch("/api/" + path, { method, headers, body: data ? JSON.stringify(data) : undefined });
+  const response = await fetch("/api/" + path, { method, headers, signal, body: data ? JSON.stringify(data) : undefined });
   const result = response.headers.get("content-type")?.includes("json") ? await response.json() : null;
   if (!response.ok) throw new Error(result?.message ?? `Aktion fehlgeschlagen (HTTP ${response.status}).`);
   return result;
@@ -88,6 +89,7 @@ function render() {
   $("offer-count").textContent = ordinal(total) + (total === 1 ? " Angebot" : " Angebote");
   $("empty").hidden = !ready || records.length !== 0;
   $("desk").hidden = !ready || records.length === 0;
+  refreshWishlistCoverControls();
   renderCatalog();
   const record = rowFor();
   if (record) renderDetail(record);
@@ -210,12 +212,12 @@ function offerTable(record, offers) {
 function openEditor({kind, record, offer, title, values}) {
   setup = {kind, record, offer};
   resetAlbumPicker();
-  $("album-picker").hidden = kind !== "record" || !!record;
+  $("album-picker").hidden = !["record", "collection"].includes(kind) || !!record;
   $("modal-title").textContent = title;
   $("fields").replaceChildren($(`${kind}-fields`).content.cloneNode(true));
   for (const [field, value] of Object.entries(values))
     form.elements.namedItem(field).value = value ?? "";
-  $("remove").hidden = kind === "record" ? !record : !offer;
+  $("remove").hidden = kind === "collection" || (kind === "record" ? !record : !offer);
   notice($("error"), "");
   preview();
   dialog.showModal();
@@ -253,6 +255,9 @@ async function perform(action, message, inDialog = true) {
 }
 
 $("new-record").addEventListener("click", () => openRecord());
+$("collection-add").addEventListener("click", () => openEditor({
+  kind: "collection", title: "Zur Sammlung hinzufügen", values: {}
+}));
 $("search").addEventListener("input", renderCatalog);
 $("modal-close").addEventListener("click", () => { if (!busy) dialog.close(); });
 dialog.addEventListener("cancel", event => { if (busy) event.preventDefault(); });
@@ -261,6 +266,7 @@ $("load-demo").addEventListener("click", () => perform(() => api("demo", "POST")
 form.addEventListener("submit", event => {
   event.preventDefault();
   const {kind, record, offer} = setup;
+  if (kind === "collection") { addToCollection(); return; }
   perform(async () => {
     const payload = Object.fromEntries(new FormData(form));
     if (kind === "record") {
@@ -364,7 +370,7 @@ function selectAlbum(album) {
   form.elements.namedItem("artist").value = album.artist;
   $("album-picker").open = false;
   notice($("selected-album"), [album.artist, album.title, album.year].filter(Boolean).join(" · "));
-  form.elements.namedItem("budget").focus();
+  (form.elements.namedItem("budget") ?? form.elements.namedItem("purchaseMonth")).focus();
 }
 
 $("album-search").addEventListener("input", () => {
@@ -393,5 +399,78 @@ form.addEventListener("input", event => {
   }
 });
 dialog.addEventListener("close", resetAlbumPicker);
+
+async function addToCollection() {
+  if (busy) return;
+  busy = true;
+  $("save").disabled = true;
+  notice($("error"), "");
+  try {
+    const data = Object.fromEntries(new FormData(form));
+    if (pickedAlbum) data.albumPick = pickedAlbum.token;
+    const row = await api("collection/manual", "POST", data);
+    dialog.close();
+    document.dispatchEvent(new CustomEvent("crate-collection-added", {detail: row}));
+  } catch (error) {
+    notice($("error"), error.message);
+  } finally {
+    busy = false;
+    $("save").disabled = false;
+  }
+}
+
+function refreshWishlistCoverControls() {
+  $("wishlist-cover-tools").hidden = !ready || !records.length;
+  $("wishlist-demo-note").hidden = !records.some(row => row.isDemo);
+  $("find-wishlist-covers").disabled = !!wishlistSearch || !records.some(row => !row.isDemo && !row.hasAlbumCover);
+  $("stop-wishlist-covers").hidden = !wishlistSearch;
+}
+
+async function findWishlistCovers() {
+  const missing = records.filter(row => !row.isDemo && !row.hasAlbumCover);
+  if (!missing.length || wishlistSearch) return;
+  const controller = new AbortController();
+  wishlistSearch = controller;
+  refreshWishlistCoverControls();
+  $("wishlist-cover-progress").hidden = false;
+  const progress = $("wishlist-cover-meter");
+  const statusArea = $("wishlist-cover-status");
+  progress.max = missing.length;
+  progress.value = 0;
+  let found = 0, skipped = 0, failed = 0, checked = 0, consecutiveErrors = 0;
+  const summary = () => `${checked} / ${missing.length} geprüft · ${found} gefunden · ${skipped} ohne eindeutiges Cover` +
+    (failed ? ` · ${failed} vorübergehend nicht verfügbar` : "");
+  statusArea.textContent = summary();
+  try {
+    for (const row of missing) {
+      if (controller.signal.aborted) break;
+      try {
+        const {status} = await api(`records/${row.id}/cover/resolve`, "POST", undefined, controller.signal);
+        if (status === "found") { found++; consecutiveErrors = 0; }
+        else if (status === "cached" || status === "demo") { consecutiveErrors = 0; }
+        else if (["unmatched", "ambiguous", "unavailable"].includes(status)) { skipped++; consecutiveErrors = 0; }
+        else { failed++; consecutiveErrors++; }
+      } catch {
+        if (controller.signal.aborted) break;
+        failed++;
+        consecutiveErrors++;
+      }
+      progress.value = ++checked;
+      statusArea.textContent = summary();
+      if (consecutiveErrors >= 3) break;
+    }
+  } finally {
+    let finish = controller.signal.aborted ? " · Suche gestoppt." :
+      checked < missing.length ? " · Suche wegen vorübergehender Fehler pausiert." : " · Fertig.";
+    wishlistCoverRevision++;
+    try { await load(); } catch { finish += " Ansicht konnte nicht aktualisiert werden."; }
+    wishlistSearch = null;
+    refreshWishlistCoverControls();
+    statusArea.textContent = summary() + finish;
+  }
+}
+
+$("find-wishlist-covers").addEventListener("click", findWishlistCovers);
+$("stop-wishlist-covers").addEventListener("click", () => wishlistSearch?.abort());
 
 load().catch(error => notice($("status"), "Wunschregal nicht verfügbar: " + error.message));

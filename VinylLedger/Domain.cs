@@ -6,6 +6,8 @@ record RecordRow(Guid Id, string Title, string Artist, string Format, string Art
     public string? AlbumEntity { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool HasAlbumCover { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsDemo { get; init; }
 }
 record OfferRow(Guid Id, string Seller, string Grade, int Price, int Shipping, string Url)
 {
@@ -55,8 +57,13 @@ static class Demo
         Album("Dust & Tape", "Kite Division", "2×LP · Black Vinyl", "groove", 5200)
     ];
 
+    internal static bool IsExample(RecordRow row) => row.IsDemo ||
+        (row.Title, row.Artist) is ("After Hours Transit", "Bronze Circuit") or
+            ("Low End Frequency", "Signal Method") or ("Midnight on Mercer", "Night Register") or
+            ("Dust & Tape", "Kite Division");
+
     private static RecordRow Album(string title, string artist, string format, string art, int budget,
         params (string Seller, string Grade, int Price, int Shipping)[] offers) =>
         new(Guid.NewGuid(), title, artist, format, art, budget,
-            offers.Select(o => new OfferRow(Guid.NewGuid(), o.Seller, o.Grade, o.Price, o.Shipping, "")).ToArray());
+            offers.Select(o => new OfferRow(Guid.NewGuid(), o.Seller, o.Grade, o.Price, o.Shipping, "")).ToArray()) { IsDemo = true };
 }
