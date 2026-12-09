@@ -18,12 +18,12 @@ public static class Fixtures
         new("invalid-json","Receive malformed JSON","Record a parsing issue without storing the raw message.")
     ];
 
-    public static byte[] Payload(string id)
+    public static byte[] Payload(string id,string? batch=null)
     {
         if (id=="invalid-json") return Encoding.UTF8.GetBytes("""{"resourceType":"Bundle","entry":[""");
         var corrected = id is "corrected" or "stale";
         var status = corrected?"corrected":"final";
-        const string patient = "Patient/demo-case-17";
+        var patient = "Patient/demo-case-"+(batch??"17");
         var issued = id switch
         {
             "corrected" => "2026-03-04T10:13:00Z",
@@ -34,8 +34,8 @@ public static class Fixtures
         var report = new
         {
             resourceType="DiagnosticReport",
-            id="demo-report-042",
-            identifier=new[]{new {system=FhirInput.SystemId,value="demo-lab-042"}},
+            id="demo-report-"+(batch??"042"),
+            identifier=new[]{new {system=FhirInput.SystemId,value="demo-lab-"+(batch??"042")}},
             status,
             code=Code("demo-panel"),
             subject=new {reference=patient},

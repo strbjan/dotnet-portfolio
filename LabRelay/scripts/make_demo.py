@@ -38,7 +38,7 @@ def stable_inbox(inbox):
 with tempfile.TemporaryDirectory() as tmp:
     process=subprocess.Popen([dotnet,"bin/Debug/net10.0/LabRelay.dll","--urls",url],cwd=root,
         stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
-        env={**os.environ,"LABRELAY_JOURNAL":str(pathlib.Path(tmp)/"journal.json")})
+        env={**os.environ,"LABRELAY_DB":str(pathlib.Path(tmp)/"lab.db"),"LABRELAY_PRACTICE_URL":"http://127.0.0.1:1/","LABRELAY_ROLE":"lab"})
     try:
         for attempt in range(60):
             try:
@@ -60,6 +60,7 @@ with tempfile.TemporaryDirectory() as tmp:
 assert [s["receipt"]["outcome"] for s in steps]==["accepted","duplicate","rejected","corrected"]
 assets=root/"wwwroot"
 html=(assets/"index.html").read_text().replace('href="./"','href="#"')
+html=html.replace('<a class="secondary" href="transport.html">Delivery control</a>','')
 html=html.replace('<link rel="stylesheet" href="style.css">',"<style>\n"+(assets/"style.css").read_text()+"\n</style>")
 recorded=json.dumps({"scenarios":[by_id[k] for k in order],"steps":steps,"empty":empty},ensure_ascii=False,separators=(",",":")).replace("<","\\u003c")
 html=html.replace('<script defer src="app.js"></script>',"<script>window.LABRELAY_RECORDING="+recorded+";</script>")

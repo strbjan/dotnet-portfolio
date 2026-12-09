@@ -1,0 +1,25 @@
+services:
+  practice:
+    build: .
+    environment:
+      LABRELAY_ROLE: practice
+      LABRELAY_DB: /state/practice.db
+      ASPNETCORE_URLS: http://+:5197
+    volumes:
+      - practice_data:/state
+  lab:
+    build: .
+    depends_on:
+      - practice
+    environment:
+      LABRELAY_ROLE: lab
+      LABRELAY_DB: /state/lab.db
+      LABRELAY_PRACTICE_URL: http://practice:5197/
+      ASPNETCORE_URLS: http://+:5196
+    ports:
+      - "127.0.0.1:5196:5196"
+    volumes:
+      - lab_data:/state
+volumes:
+  practice_data:
+  lab_data:

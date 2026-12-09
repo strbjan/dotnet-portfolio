@@ -1,19 +1,12 @@
-using System.Security.Cryptography;
-using System.Text.Json;
-
 namespace LabRelay;
 
 public record Receipt(long Sequence, DateTimeOffset Received, string Source, string Outcome, string? Key,
     int? Revision, string? Fingerprint, Report? Report, Issue[] Issues, long? RelatedSequence);
 public record InboxView(Receipt[] Active, Receipt[] Events, int Accepted, int Rejected, int Duplicates, int Corrections);
-public sealed class Inbox(string journal)
+public sealed class Inbox(TransportStore store)
 {
     private readonly object gate = new();
-    private readonly List<Receipt> events = Load(journal);
-    private readonly JsonSerializerOptions json = new(JsonSerializerDefaults.Web);
-    private static List<Receipt> Load(string path) => File.Exists(path)
-        ? JsonSerializer.Deserialize<List<Receipt>>(File.ReadAllText(path),new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? []
-        : [];
+    private readonly List<Receipt> events = store.Receipts();
 
     private Dictionary<string,Receipt> Latest() => events
         .Where(e => e.Outcome is "accepted" or "corrected")
@@ -44,7 +37,7 @@ public sealed class Inbox(string journal)
                 outcome = new(seq,now,source,"rejected",null,null,null,null,attempt.Issues,null);
             else
             {
-                var hash = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(r,json)));
+                var hash = Db.Hash(r);
                 var latest = Latest().GetValueOrDefault(r.Key);
                 var duplicate = events.LastOrDefault(e=>e.Key==r.Key && e.Fingerprint==hash && e.Outcome is "accepted" or "corrected");
                 if (duplicate is not null)
@@ -63,8 +56,8 @@ public sealed class Inbox(string journal)
                     outcome = new(seq,now,source,latest is null?"accepted":"corrected",r.Key,(latest?.Revision??0)+1,hash,r,[],latest?.Sequence);
             }
 
-            // Write the replacement snapshot first. On an I/O failure, the in-memory state is unchanged.
-            Save([.. events,outcome]);
+            // Commit the audit event and outbox row together before publishing to the UI.
+            store.Append(outcome);
             events.Add(outcome);
             return outcome;
         }
@@ -72,14 +65,7 @@ public sealed class Inbox(string journal)
 
     public void Reset()
     {
-        lock(gate) { Save([]); events.Clear(); }
+        lock(gate) { store.Reset(); events.Clear(); }
     }
 
-    private void Save(List<Receipt> snapshot)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(journal)!);
-        var temp = journal+".tmp";
-        File.WriteAllBytes(temp,JsonSerializer.SerializeToUtf8Bytes(snapshot,json));
-        File.Move(temp,journal,true);
-    }
 }

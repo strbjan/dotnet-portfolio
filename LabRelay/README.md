@@ -1,55 +1,77 @@
 # LabRelay
 
-**A .NET 10 integration workbench for synthetic HL7 FHIR R4 lab-result bundles.** It demonstrates how a receiving system can accept a report, detect a repeated message, explain a rejection, and preserve the original when a correction arrives.
+**Can a lab report survive a receiver outage and a lost acknowledgement?** LabRelay is a two-service .NET 10 workbench for that question. A simulated laboratory processes FHIR R4 bundles, a separately running practice receives them over HTTP, and each service records its own evidence in SQLite.
 
-This is an independent portfolio project. It is not a CGM product, ELGA integration, clinical decision tool, or full FHIR validator. **Use fictional data only.**
+Independent portfolio project. **Synthetic data only.** No CGM, ELGA, production FHIR server, or clinical interpretation.
 
-## Review without installing anything
+## Review in under a minute
 
-[Download the recording](https://raw.githubusercontent.com/strbjan/dotnet-portfolio/main/LabRelay/docs/demo.html) (save as `demo.html` if it opens as text). Open the downloaded file in your browser and choose **Replay full demo**. This standalone page replays four recorded responses from the .NET API; it needs no server, accounts or network access.
+- **[Download the interactive failure replay](https://raw.githubusercontent.com/strbjan/dotnet-portfolio/main/LabRelay/docs/resilience.html)**, save it as `resilience.html` if needed, and open it in a browser. Five recorded states from an integration run: offline, recovered, ACK lost after commit, duplicate ACK, operator replay.
+- **[Watch the 22-second overview](https://github.com/strbjan/dotnet-portfolio/raw/refs/heads/main/LabRelay/docs/walkthrough.mp4)**. Silent visual summary rendered from the recorded test trace.
+- **[Download the intake replay](https://raw.githubusercontent.com/strbjan/dotnet-portfolio/main/LabRelay/docs/demo.html)** to inspect an accepted bundle, duplicate, missing observation, and corrected value side by side. Both HTML files run without installing .NET; they replay captured results rather than launching a server.
 
-1. **EVT-001 · Accepted**: two observations are linked to `demo-lab-042`; revision 1 is active.
-2. **EVT-002 · Duplicate**: the same bundle arrives with resource entries reordered. Its normalized fingerprint matches EVT-001 and does not create another revision.
-3. **EVT-003 · Rejected**: the second result points to an observation missing from the bundle. The event shows `DiagnosticReport.result[1]`; the accepted report remains active.
-4. **EVT-004 · Corrected**: the same report identifier and subject arrive with a newer issue time. Revision 2 becomes active and the inspection panel shows the previous and current synthetic values.
+## Run both services on your Mac
 
-## Run locally
-
-Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). No packages outside the .NET shared framework, database server or secrets are required.
+Install [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), then:
 
 ```bash
 git clone https://github.com/strbjan/dotnet-portfolio.git
 cd dotnet-portfolio/LabRelay
-dotnet run
+bash scripts/run-demo.sh
 ```
 
-Open [http://127.0.0.1:5196](http://127.0.0.1:5196). On the live workbench, use **Run full demo** or submit individual fixtures. The live version also includes subject mismatch, stale correction and malformed JSON fixtures. **Clear inbox** resets the local journal after confirmation.
+Open [Delivery control](http://127.0.0.1:5196/transport.html) and click **Run resilience demo**. Keep the terminal open; **Ctrl+C** shuts down both child processes. If you already have this repo locally, pull the latest version instead of cloning again.
 
-To exercise the real JSON API (from the same computer):
+The practice is a separate process on port `5197`. The app uses localhost by default; the first build restores Microsoft.Data.Sqlite from NuGet. Running `dotnet run` alone starts the lab and its intake tools, but not the practice. To inspect just the FHIR-specific side, open the [laboratory inbox](http://127.0.0.1:5196/) and run its four-step demo.
 
-```bash
-curl -fsS http://127.0.0.1:5196/api/fixtures/final -o /tmp/labrelay-final.json
-curl -sS -H 'Content-Type: application/fhir+json' \
-  --data-binary @/tmp/labrelay-final.json http://127.0.0.1:5196/api/reports
+An optional [Compose file](compose.yaml) configures the same two roles in separate containers with separate volumes; only the lab port is published to host loopback. Native two-process execution is the verified path. Docker was not available in the test environment.
+
+## Walk through the important failure
+
+1. **Practice offline:** the lab accepts the bundle and commits its audit receipt and outbox row together. Delivery gets a real HTTP 503; no application exists at the practice.
+2. **Practice online:** retry uses the same durable message ID. The practice writes revision 1 and acknowledges it.
+3. **Lost ACK:** revision 2 is applied and committed at the receiver first. The response is intentionally withheld, so the sender sees a timeout instead of knowing it worked.
+4. **Safe retry:** the receiver recognizes the ID in its database, returns a duplicate ACK, and leaves exactly one application for revision 2. Compare the same message ID in the outbox, delivery attempts, and receiver evidence.
+5. **Permanent rejection:** select **Reject · 422** and queue a sample. It moves to **Needs review** rather than retrying forever. After returning the practice online, choose **Retry now** to replay the same message.
+
+## Architecture and guarantees
+
+```mermaid
+flowchart LR
+  B["Synthetic FHIR bundle"] --> V["Lab validator"]
+  V --> T["One SQLite transaction: receipt + outbox"]
+  T --> W["Delivery worker: claim + lease + attempt log"]
+  W -->|"HTTP + stable message ID"| P["Practice: SQLite unique message ID"]
+  P -->|"Applied or already-applied ACK"| W
+  P -. "Commit, then simulated lost ACK" .-> W
 ```
 
-The API returns `201` for newly accepted reports, `200` for duplicate or corrected events, `422` with field-level issues for rejects, and `413` for an oversized submission. `GET /api/inbox` returns the active reports, audit receipts and outcome counts.
+- **At-least-once delivery attempts, one receiver-side application per version.** This is not exactly-once network delivery. The receiver deduplicates durably, rather than relying on a successful response or a memory cache.
+- **Retry with a limit.** Transient failures back off exponentially. Permanent rejection or retry exhaustion requires review. If the sender dies mid-attempt, its durable lease expires and the same message can be retried. One report’s older outstanding revision blocks its newer revisions, not unrelated reports.
+- **Audit evidence.** The outbox records the stable message ID, per-attempt result, retry schedule and durable receiver acknowledgement. Rejected FHIR bundles retain field-level codes and paths, not the rejected raw JSON.
+- **Bounded demo.** One lab process and one receiver process, separate SQLite files, no consumer authentication, no production monitoring or deployment. The FHIR input is a deliberately narrow `Bundle/collection` demo profile using selected [DiagnosticReport](https://hl7.org/fhir/R4/diagnosticreport.html) and [Observation](https://hl7.org/fhir/R4/observation.html) fields, not a standards conformance claim.
 
-## What to inspect in the code
+Data lives in `data/lab.db` and `data/practice.db`; override both via `LABRELAY_DATA_DIR` when using the launcher. They are separate from the previous demo's JSON file. The intake's **Clear inbox** only clears the lab side. The guided transport demo uses a new synthetic identifier each time and does not clear either database.
 
-| File | Responsibility |
-| --- | --- |
-| [FhirInput.cs](FhirInput.cs) | Parse bounded JSON, enforce the narrow demo profile and resolve relative `Observation/{id}` result references. |
-| [Inbox.cs](Inbox.cs) | Normalize report identity, fingerprint the validated projection, deduplicate replays and apply version rules. Persist receipt snapshots before exposing changes. |
-| [Program.cs](Program.cs) | ASP.NET Core endpoints and local static interface. |
-| [scripts/smoke.py](scripts/smoke.py) | Integration checks against the actual API, including persistence after restart and concurrent retries. |
-| [scripts/make_demo.py](scripts/make_demo.py) | Record an isolated run and generate the no-install HTML replay. |
+## Reproduce the checks
 
 ```bash
 python3 scripts/smoke.py
-python3 scripts/make_demo.py
+python3 scripts/transport_test.py /tmp/labrelay-trace.json
+python3 scripts/make_transport_demo.py
+# Optional: requires Pillow, DejaVu fonts and FFmpeg.
+python3 scripts/render_walkthrough.py /tmp/labrelay-trace.json docs/walkthrough.mp4
 ```
 
-The single-process demo persists a local JSON journal in `data/journal.json` (override via `LABRELAY_JOURNAL`). Quarantined bundles retain reason codes and paths, not their raw submitted bodies. A correction must preserve the stable identifier, subject and report code, and be newer than the active version. A failed correction leaves the active version unchanged.
+The tests launch fresh local processes on temporary ports with temporary databases. Coverage includes normalization/deduplication, bad references and subjects, newer corrections, concurrent retries, actual receiver process downtime, sender/receiver restart, lost ACK after commit, forced sender termination before ACK, lease recovery, retry exhaustion, operator replay and per-report revision ordering.
 
-The code demonstrates selected fields from [FHIR R4 DiagnosticReport](https://hl7.org/fhir/R4/diagnosticreport.html) and [Observation](https://hl7.org/fhir/R4/observation.html); it does not implement a production FHIR server, terminology validation, authentication, retention policy, or HL7 conformance testing. The stricter local profile deliberately uses reserved example domains, fake references and invented units. Do not expose the live demo to the public internet or use it for real health records.
+| Read | What it shows |
+| --- | --- |
+| [FhirInput.cs](FhirInput.cs) | Bounded JSON, synthetic profile, and result-reference validation |
+| [Inbox.cs](Inbox.cs) | Report identity, normalized retries and explicit correction rules |
+| [TransportStore.cs](TransportStore.cs) | Transactional outbox, lease recovery, and durable attempts |
+| [DeliveryWorker.cs](DeliveryWorker.cs) | HTTP, acknowledgement validation, retry and dead-letter classification |
+| [Practice.cs](Practice.cs) | Independent idempotent receiver and after-commit ACK fault |
+| [scripts/transport_test.py](scripts/transport_test.py) | End-to-end evidence across both processes and both databases |
+
+This is an AI-assisted project intended for portfolio discussion, not software to deploy with patient records.

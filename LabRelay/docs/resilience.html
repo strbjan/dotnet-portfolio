@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LabRelay | Delivery control</title>
+<meta name="description" content="A synthetic demo of failed acknowledgements and durable healthcare message delivery.">
+<style>
+:root{color:#152946;background:#eff3f7;font:16px/1.48 system-ui,-apple-system,sans-serif;--ink:#152946;--muted:#52647c;--line:#d5e0eb;--nav:#102540;--primary:#1350a2;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+*,*::before,*::after{box-sizing:border-box}body{margin:0}button{font:inherit;cursor:pointer}button:disabled{opacity:.55;cursor:wait}a{color:inherit}button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #185eb5;outline-offset:3px}
+.shell{width:min(1210px,calc(100% - 60px));margin-inline:auto}.top{background:var(--nav);color:#eaf3ff;border-bottom:3px solid #7ccfbd}.mast{display:flex;justify-content:space-between;align-items:center;min-height:62px;gap:12px}
+.brand{font-size:1.55rem;font-weight:840;letter-spacing:-.05em;display:inline-flex;align-items:center;gap:10px;text-decoration:none}.brand-accent{color:#93e5d3}.mark{display:grid;place-items:center;width:34px;height:34px;background:#1a3b54;border:1px solid #709caa;border-radius:8px;color:#95ead1}.mark svg{width:26px;height:26px}
+.mode-label,.eyebrow,.foot{font:750 .74rem/1.25 var(--mono);letter-spacing:.08em}.mode-label{color:#e1f3f0}.mode-label i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;background:#87e8cb}
+.intro{padding:36px 0 21px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px}.eyebrow{margin:0 0 7px;color:#235e7e}
+h1,h2,p{margin:0}h1{font-size:clamp(2.5rem,5vw,4.35rem);letter-spacing:-.075em;line-height:1.03;font-weight:840;margin-bottom:8px}h2{font-size:1.29rem;line-height:1.13;letter-spacing:-.035em}.intro p:last-child,.card-head p:last-child{color:var(--muted)}
+.intro-actions{display:flex;gap:8px;flex-shrink:0}.primary,.secondary{padding:9px 14px;border:1px solid var(--primary);border-radius:7px;background:var(--primary);color:white;white-space:nowrap;font-weight:725}.primary span{font-size:.77rem;margin-left:4px}.primary:hover{background:#113f80}.secondary{border-color:#9eb0c4;background:#f9fbfe;color:#224265}.secondary:hover{background:#dfebf7}
+.callout{padding:9px 12px;border:1px solid #b2d8d1;background:#e6f4f1;border-radius:6px;color:#24534f;font-size:.88rem;margin-bottom:14px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:15px}.stats>div{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 15px;box-shadow:0 2px 6px #24364f09}.stats small,.stats span{display:block;color:var(--muted);font-size:.84rem}.stats small{font-weight:730}.stats strong{font:780 2.25rem/1.2 var(--mono);letter-spacing:-.08em}
+.workbench{display:grid;grid-template-columns:minmax(240px,.73fr) minmax(0,2fr);gap:13px;align-items:start}.content{display:grid;gap:13px;min-width:0}.card{background:#ffffff;border:1px solid var(--line);border-radius:10px;overflow:hidden;min-width:0;box-shadow:0 4px 14px #2b3c5510}.card-head{padding:15px 16px 13px;border-bottom:1px solid var(--line)}.card-head p:last-child:not(.eyebrow){margin-top:5px;font-size:.88rem}.log-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.scenarios{padding:4px 13px 10px;display:grid;gap:0}.scenario{border:0;border-bottom:1px solid #e4ebf3;background:#fff;color:var(--ink);display:grid;grid-template-columns:auto 1fr;gap:10px;text-align:left;padding:9px 2px;width:100%;border-radius:3px}.scenario:last-child{border-bottom:0}.scenario:hover{background:#f0f7ff}.scenario strong,.scenario small{display:block}.scenario strong{font-size:.88rem}.scenario small{font-size:.77rem;color:var(--muted)}.num{font:800 .69rem var(--mono);color:#3a688c;background:#e7f0f8;border-radius:4px;padding:4px 5px;align-self:start;margin-top:1px}
+.payload{border-top:1px solid var(--line);padding:10px 15px;color:#2b5174;font-size:.81rem}summary{cursor:pointer;font-weight:700}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:290px;overflow:auto;background:#edf3f9;padding:9px;border-radius:6px;font:.73rem/1.4 var(--mono)}
+.filters{display:flex;gap:4px;flex-wrap:wrap}.filters button{border:1px solid #c6d6e5;background:#f4f8fc;color:#345374;border-radius:5px;padding:5px 8px;font-size:.79rem;line-height:1.2}.filters button[aria-pressed=true]{background:#dcecff;border-color:#76a4d5;color:#114984;font-weight:760}
+.events{max-height:355px;overflow:auto}.event{width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;text-align:left;background:#fff;border:0;border-bottom:1px solid #e6edf4;color:var(--ink);padding:9px 14px}.event[aria-current=true]{background:#e8f3ff;box-shadow:3px 0 0 #2460a3 inset}.event:hover{background:#eef6fd}.event strong,.event small{display:block}.event strong{font-size:.88rem}.event small{color:var(--muted);font-size:.74rem;overflow-wrap:anywhere}.event .token,.code{font:740 .77rem var(--mono);color:#315d83;overflow-wrap:anywhere}
+.badge{display:inline-block;padding:3px 6px;border-radius:4px;font:780 .68rem var(--mono);white-space:nowrap;text-transform:uppercase;background:#edf2f8;color:#496680}.badge.accepted{background:#d9f3e7;color:#215c43}.badge.corrected{background:#ddecff;color:#184f93}.badge.rejected{background:#fae3e1;color:#982f30}.badge.duplicate{background:#f8ecd5;color:#765323}
+.empty{padding:19px 16px;color:var(--muted);font-size:.9rem}.detail{padding:14px 16px}.detail .empty{padding:1px 0 5px}.detail h3{margin:0 0 4px;font-size:1.1rem;letter-spacing:-.03em}.detail p{font-size:.86rem;color:var(--muted)}.detail .label{margin-top:9px}.detail ul{padding:0;margin:10px 0 0;list-style:none}.detail li{padding:8px 0;border-top:1px solid #e4ecf4;font-size:.85rem}.detail li strong{display:block}.detail .code{font-size:.75rem}.versions{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:10px;text-align:left}.versions th,.versions td{padding:7px 5px;border-bottom:1px solid #e3edf6}.versions th{font-size:.75rem;color:#425b74}.versions .changed{color:#12528b;font-weight:800}.status{min-height:24px;padding-top:10px;color:#315d83;font-size:.86rem}
+.foot{padding:19px 0;color:#52647c;display:flex;justify-content:space-between;gap:9px;flex-wrap:wrap}.foot a{text-underline-offset:3px}
+@media(max-width:870px){.shell{width:calc(100% - 32px)}.intro{align-items:flex-start;flex-direction:column}.workbench{grid-template-columns:minmax(190px,.83fr) minmax(0,1.45fr)}}
+@media(max-width:620px){.shell{width:calc(100% - 22px)}.intro{padding-top:26px}.workbench{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats>div{padding:9px}.stats strong{font-size:1.8rem}.scenario{padding-block:7px}.log-head{align-items:flex-start}.event{gap:7px;padding-inline:9px}}
+.intro-actions a{text-decoration:none;display:inline-flex;align-items:center}.intro-actions{flex-wrap:wrap}
+
+</style>
+<style>
+[hidden]{display:none!important}.transport-intro p:last-child{max-width:31rem}.inbox-link{text-decoration:none;line-height:1.55}.route-card{padding:9px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;background:#112945;border:1px solid #2b5069;border-radius:11px;color:#edf8ff;margin-bottom:13px}
+.route-node{position:relative;padding:13px 15px;background:#173650;border:1px solid #396278;border-radius:6px;min-width:0}.route-node:not(:last-child)::after{position:absolute;content:"";width:13px;height:2px;background:#78bcae;right:-11px;top:50%;z-index:1}.route-node p{font:800 .68rem var(--mono);letter-spacing:.07em;color:#9be0ce}.route-node strong,.route-node small{display:block}.route-node strong{font-size:1.24rem;margin:5px 0 1px;letter-spacing:-.03em}.route-node small{color:#c3d8e6;font-size:.81rem}.route-status{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font:700 .75rem var(--mono);color:#cdf4ec}.route-status i{width:7px;height:7px;border-radius:50%;background:#79dbc6}.route-status[data-fault=offline] i,.route-status[data-fault=unreachable] i,.route-status[data-fault=reject] i{background:#ff9994}.route-status[data-fault=drop-next-ack] i{background:#ffd287}
+.controls{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 15px}.controls p:last-child{color:var(--muted);font-size:.84rem;margin-top:4px}.fault-buttons{justify-content:flex-end}.fault-buttons button{padding:7px 9px}.fault-buttons .sample{background:#123a64;color:#fff;border-color:#123a64}.fault-buttons .sample:hover{background:#205386}.walk-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));list-style:none;padding:0;gap:6px;margin:12px 0 0}.walk-steps li{border:1px solid #aebfd2;background:#e6edf5;border-radius:5px;padding:7px 9px;margin:0;color:#315472;font-size:.77rem;font-weight:700}.walk-steps li.done{background:#ddf0e7;border-color:#9fcbb7;color:#235944}.walk-steps li.current{background:#e1eeff;border-color:#7aa6d2;color:#14477a}
+.run-status{padding:9px 1px 6px;min-height:34px;color:#225372;font-size:.85rem}.transport-workbench{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.35fr);gap:12px;align-items:start}.trace-head{display:flex;justify-content:space-between;gap:10px;align-items:end}.trace-head .secondary{font-size:.82rem;padding:6px 9px}
+.transport-totals{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:9px 12px}.transport-totals .badge{font-size:.71rem;text-transform:none;padding:4px 7px}.badge.delivered,.badge.applied,.badge.already-applied{background:#d9f3e7;color:#215c43}.badge.dead,.badge.rejected-by-practice,.badge.unavailable{background:#fae3e1;color:#982f30}.badge.retry,.badge.ack-timeout,.badge.connection-error{background:#f8ecd5;color:#765323}.badge.sending,.badge.queued{background:#ddecff;color:#184f93}
+.queue-list{max-height:470px;overflow:auto}.queue-row{display:flex;justify-content:space-between;align-items:center;gap:7px;text-align:left;width:100%;padding:11px 12px;border:0;border-bottom:1px solid #e6edf4;background:#fff;color:var(--ink)}.queue-row:hover,.queue-row[aria-current=true]{background:#e8f3ff}.queue-row[aria-current=true]{box-shadow:3px 0 0 #2460a3 inset}.queue-row strong,.queue-row small{display:block}.queue-row strong{font-size:.87rem;overflow-wrap:anywhere}.queue-row small{font-size:.75rem;color:#43637f}
+.event-trace,.receiver-list{max-height:440px;overflow:auto}.trace-meta,.receipt-row{padding:10px 13px;border-bottom:1px solid #e6edf4}.trace-meta strong,.receipt-row strong{font-size:.9rem}.trace-id{font:730 .74rem var(--mono);color:#315d83;overflow-wrap:anywhere}.trace-meta p,.receipt-row p{font-size:.83rem;color:#45637d;margin-top:3px}.attempt-row{display:grid;grid-template-columns:66px 1fr;gap:8px;padding:10px 13px;border-bottom:1px solid #e6edf4}.attempt-row p{color:#45637d;font-size:.83rem;margin-top:3px}.attempt-row time{display:block;font:690 .68rem var(--mono);color:#48647e;margin-top:3px}.receipt-row .badge{margin-left:7px}.receiver-list .empty,.event-trace .empty,.queue-list .empty{padding:14px}
+@media(max-width:720px){.transport-workbench{grid-template-columns:1fr}.controls{align-items:flex-start;flex-direction:column}.fault-buttons{justify-content:flex-start}.route-node{padding:9px 7px}.route-node:not(:last-child)::after{width:7px;right:-8px}.route-node strong{font-size:1rem}.route-node small{font-size:.72rem}.route-status{font-size:.65rem;overflow-wrap:anywhere}.walk-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.walk-steps li button{border:0;background:transparent;color:inherit;padding:0;text-align:left;width:100%;font-size:inherit;font-weight:inherit}
+.walk-steps li:has(button):hover{background:#e2edfa}
+@media(min-width:900px){.walk-steps:has(button){grid-template-columns:repeat(5,minmax(0,1fr))}}
+
+</style>
+<script>window.LABRELAY_TRANSPORT_RECORDING=[{"label":"1 / Practice offline: accepted locally, waiting for retry","state":{"lab":{"messages":[{"sequence":1,"messageId":"msg-da16c880f142a6e45a92755a","reportKey":"demo-lab-a1b2c3d4","revision":1,"state":"retry","attempts":1,"cycleAttempts":1,"due":"2026-12-09T20:22:58.56+00:00","result":"Practice returned HTTP 503. Delivery is retained."}],"attempts":[{"id":1,"messageId":"msg-da16c880f142a6e45a92755a","number":1,"at":"2026-12-09T20:22:57.53+00:00","outcome":"unavailable","detail":"Practice returned HTTP 503. Delivery is retained."}]},"practice":{"fault":"offline","applications":[]}},"focus":"msg-da16c880f142a6e45a92755a"},{"label":"2 / Lab restarted and practice is online: original arrives","state":{"lab":{"messages":[{"sequence":1,"messageId":"msg-da16c880f142a6e45a92755a","reportKey":"demo-lab-a1b2c3d4","revision":1,"state":"delivered","attempts":2,"cycleAttempts":2,"due":"2026-12-09T20:22:58.377+00:00","result":"Practice committed and acknowledged the report."}],"attempts":[{"id":2,"messageId":"msg-da16c880f142a6e45a92755a","number":2,"at":"2026-12-09T20:22:58.358+00:00","outcome":"applied","detail":"Practice committed and acknowledged the report."},{"id":1,"messageId":"msg-da16c880f142a6e45a92755a","number":1,"at":"2026-12-09T20:22:57.53+00:00","outcome":"unavailable","detail":"Practice returned HTTP 503. Delivery is retained."}]},"practice":{"fault":"online","applications":[{"messageId":"msg-da16c880f142a6e45a92755a","correlationId":"trace-77f81a75b3d0","reportKey":"demo-lab-a1b2c3d4","revision":1,"fingerprint":"0897d136704fd5406f29f52901c0c9ecc096876896e7643194294508cfabc3bb","applied":"2026-12-09T20:22:58.373+00:00","duplicateAcks":0,"report":{"key":"demo-lab-a1b2c3d4","reportId":"demo-report-a1b2c3d4","subject":"Patient/demo-case-a1b2c3d4","status":"final","code":"demo-panel","issued":"2026-03-04T09:13:00+00:00","results":[{"id":"demo-a","code":"demo-analyte-a","label":"Demo analyte A","value":42.1,"unit":"demo units"},{"id":"demo-b","code":"demo-analyte-b","label":"Demo analyte B","value":19.8,"unit":"demo units"}]}}]}},"focus":"msg-da16c880f142a6e45a92755a"},{"label":"3 / Correction committed; acknowledgement never arrived","state":{"lab":{"messages":[{"sequence":2,"messageId":"msg-bd0d380bc96f0824ffbfaf99","reportKey":"demo-lab-a1b2c3d4","revision":2,"state":"retry","attempts":1,"cycleAttempts":1,"due":"2026-12-09T20:23:01.635+00:00","result":"No acknowledgement arrived; the practice might already have applied this delivery."},{"sequence":1,"messageId":"msg-da16c880f142a6e45a92755a","reportKey":"demo-lab-a1b2c3d4","revision":1,"state":"delivered","attempts":2,"cycleAttempts":2,"due":"2026-12-09T20:22:58.377+00:00","result":"Practice committed and acknowledged the report."}],"attempts":[{"id":3,"messageId":"msg-bd0d380bc96f0824ffbfaf99","number":1,"at":"2026-12-09T20:22:58.63+00:00","outcome":"ack-timeout","detail":"No acknowledgement arrived; the practice might already have applied this delivery."},{"id":2,"messageId":"msg-da16c880f142a6e45a92755a","number":2,"at":"2026-12-09T20:22:58.358+00:00","outcome":"applied","detail":"Practice committed and acknowledged the report."},{"id":1,"messageId":"msg-da16c880f142a6e45a92755a","number":1,"at":"2026-12-09T20:22:57.53+00:00","outcome":"unavailable","detail":"Practice returned HTTP 503. Delivery is retained."}]},"practice":{"fault":"online","applications":[{"messageId":"msg-bd0d380bc96f0824ffbfaf99","correlationId":"trace-77f81a75b3d0","reportKey":"demo-lab-a1b2c3d4","revision":2,"fingerprint":"b9cf33d08636bffc09bf9b2f9b8b5f50d92d6d3cf48e74709a08510fc772b098","applied":"2026-12-09T20:22:58.632+00:00","duplicateAcks":0,"report":{"key":"demo-lab-a1b2c3d4","reportId":"demo-report-a1b2c3d4","subject":"Patient/demo-case-a1b2c3d4","status":"corrected","code":"demo-panel","issued":"2026-03-04T10:13:00+00:00","results":[{"id":"demo-a","code":"demo-analyte-a","label":"Demo analyte A","value":44.7,"unit":"demo units"},{"id":"demo-b","code":"demo-analyte-b","label":"Demo analyte B","value":19.8,"unit":"demo units"}]}},{"messageId":"msg-da16c880f142a6e45a92755a","correlationId":"trace-77f81a75b3d0","reportKey":"demo-lab-a1b2c3d4","revision":1,"fingerprint":"0897d136704fd5406f29f52901c0c9ecc096876896e7643194294508cfabc3bb","applied":"2026-12-09T20:22:58.373+00:00","duplicateAcks":0,"report":{"key":"demo-lab-a1b2c3d4","reportId":"demo-report-a1b2c3d4","subject":"Patient/demo-case-a1b2c3d4","status":"final","code":"demo-panel","issued":"2026-03-04T09:13:00+00:00","results":[{"id":"demo-a","code":"demo-analyte-a","label":"Demo analyte A","value":42.1,"unit":"demo units"},{"id":"demo-b","code":"demo-analyte-b","label":"Demo analyte B","value":19.8,"unit":"demo units"}]}}]}},"focus":"msg-bd0d380bc96f0824ffbfaf99"},{"label":"4 / Retried after receiver restart: acknowledged, no second application","state":{"lab":{"messages":[{"sequence":2,"messageId":"msg-bd0d380bc96f0824ffbfaf99","reportKey":"demo-lab-a1b2c3d4","revision":2,"state":"delivered","attempts":2,"cycleAttempts":2,"due":"2026-12-09T20:23:01.172+00:00","result":"Practice recognized this delivery; no second application."},{"sequence":1,"messageId":"msg-da16c880f142a6e45a92755a","reportKey":"demo-lab-a1b2c3d4","revision":1,"state":"delivered","attempts":2,"cycleAttempts":2,"due":"2026-12-09T20:22:58.377+00:00","result":"Practice committed and acknowledged the report."}],"attempts":[{"id":4,"messageId":"msg-bd0d380bc96f0824ffbfaf99","number":2,"at":"2026-12-09T20:23:01.138+00:00","outcome":"already-applied","detail":"Practice recognized this delivery; no second application."},{"id":3,"messageId":"msg-bd0d380bc96f0824ffbfaf99","number":1,"at":"2026-12-09T20:22:58.63+00:00","outcome":"ack-timeout","detail":"No acknowledgement arrived; the practice might already have applied this delivery."},{"id":2,"messageId":"msg-da16c880f142a6e45a92755a","number":2,"at":"2026-12-09T20:22:58.358+00:00","outcome":"applied","detail":"Practice committed and acknowledged the report."},{"id":1,"messageId":"msg-da16c880f142a6e45a92755a","number":1,"at":"2026-12-09T20:22:57.53+00:00","outcome":"unavailable","detail":"Practice returned HTTP 503. Delivery is retained."}]},"practice":{"fault":"online","applications":[{"messageId":"msg-bd0d380bc96f0824ffbfaf99","correlationId":"trace-77f81a75b3d0","reportKey":"demo-lab-a1b2c3d4","revision":2,"fingerprint":"b9cf33d08636bffc09bf9b2f9b8b5f50d92d6d3cf48e74709a08510fc772b098","applied":"2026-12-09T20:22:58.632+00:00","duplicateAcks":1,"report":{"key":"demo-lab-a1b2c3d4","reportId":"demo-report-a1b2c3d4","subject":"Patient/demo-case-a1b2c3d4","status":"corrected","code":"demo-panel","issued":"2026-03-04T10:13:00+00:00","results":[{"id":"demo-a","code":"demo-analyte-a","label":"Demo analyte A","value":44.7,"unit":"demo units"},{"id":"demo-b","code":"demo-analyte-b","label":"Demo analyte B","value":19.8,"unit":"demo units"}]}},{"messageId":"msg-da16c880f142a6e45a92755a","correlationId":"trace-77f81a75b3d0","reportKey":"demo-lab-a1b2c3d4","revision":1,"fingerprint":"0897d136704fd5406f29f52901c0c9ecc096876896e7643194294508cfabc3bb","applied":"2026-12-09T20:22:58.373+00:00","duplicateAcks":0,"report":{"key":"demo-lab-a1b2c3d4","reportId":"demo-report-a1b2c3d4","subject":"Patient/demo-case-a1b2c3d4","status":"final","code":"demo-panel","issued":"2026-03-04T09:13:00+00:00","results":[{"id":"demo-a","code":"demo-analyte-a","label":"Demo analyte A","value":42.1,"unit":"demo units"},{"id":"demo-b","code":"demo-analyte-b","label":"Demo analyte B","value":19.8,"unit":"demo units"}]}}]}},"focus":"msg-bd0d380bc96f0824ffbfaf99"},{"label":"5 / Permanent rejection recovered by operator replay","state":{"lab":{"messages":[{"sequence":4,"messageId":"msg-d2032a70d426011ac4d7b962","reportKey":"demo-lab-deadbeef","revision":1,"state":"delivered","attempts":2,"cycleAttempts":1,"due":"2026-12-09T20:23:01.684+00:00","result":"Practice committed and acknowledged the report."},{"sequence":2,"messageId":"msg-bd0d380bc96f0824ffbfaf99","reportKey":"demo-lab-a1b2c3d4","revision":2,"state":"delivered","attempts":2,"cycleAttempts":2,"due":"2026-12-09T20:23:01.172+00:00","result":"Practice recognized this delivery; no second application."},{"sequence":1,"messageId":"msg-da16c880f142a6e45a92755a","reportKey":"demo-lab-a1b2c3d4","revision":1,"state":"delivered","attempts":2,"cycleAttempts":2,"due":"2026-12-09T20:22:58.377+00:00","result":"Practice committed and acknowledged the report."}],"attempts":[{"id":6,"messageId":"msg-d2032a70d426011ac4d7b962","number":2,"at":"2026-12-09T20:23:01.681+00:00","outcome":"applied","detail":"Practice committed and acknowledged the report."},{"id":5,"messageId":"msg-d2032a70d426011ac4d7b962","number":1,"at":"2026-12-09T20:23:01.423+00:00","outcome":"rejected-by-practice","detail":"Practice rejected this envelope (HTTP 422). Operator review required."},{"id":4,"messageId":"msg-bd0d380bc96f0824ffbfaf99","number":2,"at":"2026-12-09T20:23:01.138+00:00","outcome":"already-applied","detail":"Practice recognized this delivery; no second application."},{"id":3,"messageId":"msg-bd0d380bc96f0824ffbfaf99","number":1,"at":"2026-12-09T20:22:58.63+00:00","outcome":"ack-timeout","detail":"No acknowledgement arrived; the practice might already have applied this delivery."},{"id":2,"messageId":"msg-da16c880f142a6e45a92755a","number":2,"at":"2026-12-09T20:22:58.358+00:00","outcome":"applied","detail":"Practice committed and acknowledged the report."},{"id":1,"messageId":"msg-da16c880f142a6e45a92755a","number":1,"at":"2026-12-09T20:22:57.53+00:00","outcome":"unavailable","detail":"Practice returned HTTP 503. Delivery is retained."}]},"practice":{"fault":"online","applications":[{"messageId":"msg-d2032a70d426011ac4d7b962","correlationId":"trace-0bb36a5747cf","reportKey":"demo-lab-deadbeef","revision":1,"fingerprint":"640dfb7f20716f8621b1017bb7343816e1f1bfbe600ed53aadf205d0fcd3371b","applied":"2026-12-09T20:23:01.684+00:00","duplicateAcks":0,"report":{"key":"demo-lab-deadbeef","reportId":"demo-report-deadbeef","subject":"Patient/demo-case-deadbeef","status":"final","code":"demo-panel","issued":"2026-03-04T09:13:00+00:00","results":[{"id":"demo-a","code":"demo-analyte-a","label":"Demo analyte A","value":42.1,"unit":"demo units"},{"id":"demo-b","code":"demo-analyte-b","label":"Demo analyte B","value":19.8,"unit":"demo units"}]}},{"messageId":"msg-bd0d380bc96f0824ffbfaf99","correlationId":"trace-77f81a75b3d0","reportKey":"demo-lab-a1b2c3d4","revision":2,"fingerprint":"b9cf33d08636bffc09bf9b2f9b8b5f50d92d6d3cf48e74709a08510fc772b098","applied":"2026-12-09T20:22:58.632+00:00","duplicateAcks":1,"report":{"key":"demo-lab-a1b2c3d4","reportId":"demo-report-a1b2c3d4","subject":"Patient/demo-case-a1b2c3d4","status":"corrected","code":"demo-panel","issued":"2026-03-04T10:13:00+00:00","results":[{"id":"demo-a","code":"demo-analyte-a","label":"Demo analyte A","value":44.7,"unit":"demo units"},{"id":"demo-b","code":"demo-analyte-b","label":"Demo analyte B","value":19.8,"unit":"demo units"}]}},{"messageId":"msg-da16c880f142a6e45a92755a","correlationId":"trace-77f81a75b3d0","reportKey":"demo-lab-a1b2c3d4","revision":1,"fingerprint":"0897d136704fd5406f29f52901c0c9ecc096876896e7643194294508cfabc3bb","applied":"2026-12-09T20:22:58.373+00:00","duplicateAcks":0,"report":{"key":"demo-lab-a1b2c3d4","reportId":"demo-report-a1b2c3d4","subject":"Patient/demo-case-a1b2c3d4","status":"final","code":"demo-panel","issued":"2026-03-04T09:13:00+00:00","results":[{"id":"demo-a","code":"demo-analyte-a","label":"Demo analyte A","value":42.1,"unit":"demo units"},{"id":"demo-b","code":"demo-analyte-b","label":"Demo analyte B","value":19.8,"unit":"demo units"}]}}]}},"focus":"msg-d2032a70d426011ac4d7b962"}];</script>
+</head>
+<body>
+<header class="top">
+ <div class="shell mast"><a class="brand" href="#" aria-label="LabRelay laboratory inbox"><span class="mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M7 11h18M7 21h18m-5-5 5-5-5-5m-8 20-5-5 5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Lab<span class="brand-accent">Relay</span></span></a><span id="mode-label" class="mode-label">LOCAL · TWO SERVICES</span></div>
+</header>
+<main class="shell">
+ <section class="intro transport-intro">
+  <div><p class="eyebrow">01 / INTEGRATION RELIABILITY LAB</p><h1>Delivery control</h1><p>What happens when the practice goes offline or never sends its acknowledgement?</p></div>
+  <div class="intro-actions"><button type="button" class="primary" id="walkthrough">Run resilience demo</button></div>
+ </section>
+ <div class="callout" role="note"><strong>Synthetic only.</strong> Read-only recording of two local .NET processes over HTTP. Times shown are the recorded UTC timestamps.</div>
+ <section class="route-card" aria-label="Delivery architecture">
+  <div class="route-node"><p>ORIGIN / 01</p><strong>Laboratory</strong><small>FHIR receipt + outbox in one commit</small><span class="route-status"><i></i> <span id="route-queue">0 in queue</span></span></div>
+  <div class="route-node"><p>TRANSPORT / 02</p><strong>HTTP delivery</strong><small>Retries reuse the same message ID</small><span class="route-status"><i></i> <span id="route-attempts">0 logged attempts</span></span></div>
+  <div class="route-node"><p>RECEIVER / 03</p><strong>Practice</strong><small>Idempotent application + explicit ACK</small><span class="route-status" id="practice-status"><i></i> <span id="route-practice">Checking receiver</span></span></div>
+ </section>
+ <section class="card controls" aria-labelledby="scenario-title">
+  <div><p class="eyebrow">02 / FAULT SIMULATOR</p><h2 id="scenario-title">Control the practice</h2><p id="controls-help">Change receiver behavior, then queue a synthetic report.</p></div>
+  <div id="faults" class="filters fault-buttons"><button type="button" data-fault="online">Online</button><button type="button" data-fault="offline">Offline · 503</button><button type="button" data-fault="drop-next-ack">Lose next ACK</button><button type="button" data-fault="reject">Reject · 422</button><button type="button" class="sample" id="queue-sample">Queue sample</button></div>
+ </section>
+ <ol class="walk-steps" id="walk-steps" hidden></ol>
+ <p class="run-status" id="run-status" role="status">Reading delivery state…</p>
+ <div class="transport-workbench">
+  <section class="card" aria-labelledby="queue-title">
+   <div class="card-head"><p class="eyebrow">03 / DURABLE WORK</p><h2 id="queue-title">Outbox</h2></div>
+   <div class="transport-totals" id="outbox-totals"></div>
+   <div class="queue-list" id="queue"></div>
+  </section>
+  <div class="content">
+   <section class="card" aria-labelledby="trace-title">
+    <div class="card-head trace-head"><div><p class="eyebrow">04 / CORRELATED TRACE</p><h2 id="trace-title">Delivery attempts</h2></div><button type="button" class="secondary" id="retry" disabled>Retry now</button></div>
+    <div class="event-trace" id="trace"></div>
+   </section>
+   <section class="card" aria-labelledby="receiver-title">
+    <div class="card-head"><p class="eyebrow">05 / RECEIVER EVIDENCE</p><h2 id="receiver-title">Practice receipts</h2></div>
+    <div class="receiver-list" id="receiver"></div>
+   </section>
+  </div>
+ </div>
+</main>
+<footer class="shell foot"><span>LABRELAY / TRANSACTIONAL OUTBOX DEMO</span><a href="https://hl7.org/fhir/R4/diagnosticreport.html" target="_blank" rel="noopener noreferrer">HL7 DiagnosticReport</a></footer>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const recording=window.LABRELAY_TRANSPORT_RECORDING;
+const fmt=new Intl.DateTimeFormat("en-GB",{timeStyle:"medium",timeZone:"UTC"});
+const labels={queued:"Queued",sending:"Sending",retry:"Retry scheduled",dead:"Needs review",delivered:"Delivered",
+ applied:"Applied", "already-applied":"Duplicate ACK","ack-timeout":"ACK timed out",unavailable:"Offline / 5xx",
+ "connection-error":"Connection failed","rejected-by-practice":"Rejected","lease-expired":"Lease expired","bad-ack":"Invalid ACK"};
+const faultLabels={offline:"Offline · HTTP 503","drop-next-ack":"Next ACK will be lost",reject:"Rejecting · HTTP 422",online:"Online",unreachable:"Not reachable"};
+let state={lab:{messages:[],attempts:[]},practice:null},selected=null,busy=false,stage=-1,replayIndex=-1,signature="";
+
+function element(tag,txt="",cls=""){const n=document.createElement(tag);if(txt)n.textContent=txt;if(cls)n.className=cls;return n;}
+function badge(code,text=labels[code]??code){return element("span",text,"badge "+code);}
+function label(text){$("run-status").textContent=text;}
+function button(text,onClick,cls=""){const b=element("button",text,cls);b.type="button";b.addEventListener("click",onClick);return b;}
+function facts(row){return row.reportKey+" · r"+row.revision;}
+function selectedMessage(){return state.lab.messages.find(m=>m.messageId===selected);}
+function setBusy(next){
+ busy=next;
+ for(const b of document.querySelectorAll("#faults button,#walkthrough"))b.disabled=busy;
+ $("retry").disabled=busy||!!recording||!["queued","retry","dead"].includes(selectedMessage()?.state);
+}
+function setSteps(next){
+ stage=next;
+ const deck=recording?recording.map(s=>s.label):[
+  "01 · Queue with practice offline",
+  "02 · Recover and deliver the original",
+  "03 · Commit the correction without an ACK",
+  "04 · Retry; no second application"
+ ];
+ $("walk-steps").hidden=next<0&&!recording;
+ const nodes=deck.map((step,i)=>{
+  const li=element("li",recording?"":step,i<next?"done":i===next?"current":"");
+  if(recording)li.append(button(step,()=>showReplay(i)));
+  if(i===next)li.setAttribute("aria-current","step");
+  return li;
+ });
+ $("walk-steps").replaceChildren(...nodes);
+}
+function render(force=false){
+ const nextSignature=JSON.stringify([state,selected]);
+ if(!force&&signature===nextSignature)return;
+ signature=nextSignature;
+ const {messages,attempts}=state.lab, practice=state.practice;
+ if(!selectedMessage())selected=messages[0]?.messageId??null;
+ const focus=document.activeElement?.dataset?.message;
+ const picked=selectedMessage();
+ const fault=practice?.fault??"unreachable",pending=messages.filter(m=>["queued","sending","retry"].includes(m.state)).length;
+ $("route-queue").textContent=pending+" awaiting delivery";
+ $("route-attempts").textContent=attempts.length+" logged attempts";
+ $("route-practice").textContent=faultLabels[fault];$("practice-status").dataset.fault=fault;
+ for(const b of document.querySelectorAll("[data-fault]"))if(b.tagName==="BUTTON")b.setAttribute("aria-pressed",String(b.dataset.fault===fault));
+ $("outbox-totals").replaceChildren(badge("queued",pending+" pending"),
+    badge("delivered",messages.filter(m=>m.state==="delivered").length+" delivered"),
+    badge("dead",messages.filter(m=>m.state==="dead").length+" need review"));
+ $("queue").replaceChildren(...(messages.length?messages.map(m=>{
+  const b=button("",()=>{selected=m.messageId;render(true);},"queue-row");b.dataset.message=m.messageId;
+  b.setAttribute("aria-current",String(m.messageId===selected));const text=element("div");
+  text.append(element("strong",facts(m)),element("small",m.attempts+(m.attempts===1?" attempt · ":" attempts · ")+m.messageId));b.append(text,badge(m.state));return b;
+ }):[element("p","No deliveries yet. Queue a sample or run the demo.","empty")]));
+ if(focus)Array.from($("queue").children).find(n=>n.dataset.message===focus)?.focus();
+ const trace=$("trace");trace.replaceChildren();
+ if(!picked)trace.append(element("p","Select a message to inspect its delivery attempts.","empty"));
+ else{
+  const header=element("div","","trace-meta");
+  const receiverRecord=practice?.applications.find(a=>a.messageId===picked.messageId);
+  header.append(element("strong",facts(picked)),element("p",picked.messageId,"trace-id"));
+  if(receiverRecord)header.append(element("div",receiverRecord.correlationId,"trace-id"));
+  if(picked.state==="retry")header.append(element("p","Next attempt due "+fmt.format(new Date(picked.due))+(recording?" UTC.":" UTC. Retry now makes it eligible immediately.")));
+  if(picked.state==="dead")header.append(element("p","Automatic retries stopped. Fix the issue, then use Retry now to replay the same message."));
+  trace.append(header);
+  for(const a of attempts.filter(a=>a.messageId===picked.messageId)){
+   const row=element("div","","attempt-row"),left=element("div"),right=element("div");
+   left.append(element("strong","#"+a.number,"trace-id"),element("time",fmt.format(new Date(a.at))));
+   right.append(badge(a.outcome),element("p",a.detail));row.append(left,right);trace.append(row);
+  }
+  if(!attempts.some(a=>a.messageId===picked.messageId))trace.append(element("p","Not attempted yet. An earlier revision of this report may still be pending.","empty"));
+ }
+ const list=practice?.applications??[];
+ $("receiver").replaceChildren(...(list.length?list.map(a=>{
+   const row=element("div","","receipt-row"),heading=element("div");
+   heading.append(element("strong",facts(a)),badge("applied","Applied once"));
+   row.append(heading,element("div",a.messageId+" · "+a.correlationId,"trace-id"),
+   element("p",fmt.format(new Date(a.applied))+" UTC · "+a.duplicateAcks+" duplicate ACK"+(a.duplicateAcks===1?"":"s")+", no additional application"),
+   element("p",a.report.results.map(v=>v.label+": "+v.value+" "+v.unit).join(" · ")));
+   return row;
+ }):[element("p",practice?"No report has been applied by the practice yet.":"Receiver unavailable. Lab messages stay in the outbox.","empty")]));
+ setBusy(busy);
+}
+async function request(path,post=false){
+ const res=await fetch("/api/transport"+path,post?{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}:undefined);
+ if(!res.ok)throw Error("Request failed (HTTP "+res.status+"). Check that both local services are running.");
+ return res.status===204?null:res.json();
+}
+async function fetchState(){const next=await request("");state=next;render();return next;}
+async function fresh(action){
+ if(busy)return;
+ setBusy(true);
+ try{await action();}
+ catch(error){label(error.message||"Something went wrong.");}
+ finally{setBusy(false);}
+}
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+async function waitFor(test,ms=12000){
+ const deadline=Date.now()+ms;
+ do{
+  await fetchState();
+  const result=test();if(result)return result;
+  await delay(165);
+ }while(Date.now()<deadline);
+ throw Error("The expected delivery state did not arrive in time. Inspect the event trace.");
+}
+function token(){return Array.from(window.crypto.getRandomValues(new Uint8Array(4)),x=>x.toString(16).padStart(2,"0")).join("");}
+function byKey(key,revision){return state.lab.messages.find(m=>m.reportKey===key&&m.revision===revision);}
+function choose(message){selected=message.messageId;render(true);}
+function showReplay(i){
+ replayIndex=i;const frame=recording[i];state=frame.state;
+ selected=frame.focus??state.lab.messages[0]?.messageId??null;
+ setSteps(i);render(true);label(frame.label);
+}
+
+$("walkthrough").addEventListener("click",()=>fresh(async()=>{
+ if(recording){showReplay((replayIndex+1)%recording.length);return;}
+ const batch=token(),key="demo-lab-"+batch;
+ await fetchState();
+ if(state.lab.messages.some(m=>["queued","retry","sending"].includes(m.state)))
+  throw Error("Wait for existing deliveries to finish before changing the practice for this walkthrough.");
+ let changed=false;
+ try{
+  setSteps(0);label("Setting the practice offline and submitting a final report…");
+  await request("/fault/offline",true);changed=true;await request("/scenarios/"+batch+"/final",true);
+  const waiting=await waitFor(()=>{const m=byKey(key,1);return m?.state==="retry"?m:null;});choose(waiting);
+  label("Lab saved the report. Practice returned 503. The message is retained.");await delay(850);
+
+  setSteps(1);await request("/fault/online",true);
+  try{await request("/retry/"+waiting.messageId,true);}catch{ /* Worker may already have it. */ }
+  await waitFor(()=>byKey(key,1)?.state==="delivered");
+  label("Practice received the original. Next, the correction is saved but the ACK is lost.");await delay(850);
+
+  setSteps(2);await request("/fault/drop-next-ack",true);await request("/scenarios/"+batch+"/corrected",true);
+  const uncertain=await waitFor(()=>{
+   const m=byKey(key,2);
+   return m&&state.lab.attempts.some(a=>a.messageId===m.messageId&&a.outcome==="ack-timeout")?m:null;
+  });choose(uncertain);
+  label("The sender timed out, but the practice had already saved revision 2.");await delay(700);
+
+  setSteps(3);
+  const applied=await waitFor(()=>{
+   const m=byKey(key,2);
+   const p=state.practice?.applications.filter(x=>x.messageId===m?.messageId)??[];
+   return m?.state==="delivered"&&p.length===1&&p[0].duplicateAcks>0?m:null;
+  });
+  choose(applied);setSteps(4);label("Verified: acknowledgement lost, message retried, correction applied only once.");
+ }finally{
+  if(changed)try{await request("/fault/online",true);}catch{/* Surface the failure already shown by the walkthrough. */}
+ }
+}));
+$("faults").addEventListener("click",event=>{
+ const mode=event.target.closest("[data-fault]")?.dataset.fault;
+ if(mode)void fresh(async()=>{await request("/fault/"+mode,true);await fetchState();label("Practice mode: "+faultLabels[mode]+".");});
+});
+$("queue-sample").addEventListener("click",()=>fresh(async()=>{
+ const batch=token();await request("/scenarios/"+batch+"/final",true);await fetchState();
+ const row=byKey("demo-lab-"+batch,1);if(row)choose(row);label("Synthetic report recorded; delivery starts automatically.");
+}));
+$("retry").addEventListener("click",()=>fresh(async()=>{
+ const m=selectedMessage();if(!m)return;
+ await request("/retry/"+m.messageId,true);await fetchState();label("Same message ID queued for retry.");
+}));
+if(recording){
+ $("mode-label").textContent="RECORDED · TWO SERVICES";
+ $("scenario-title").textContent="Replay the fault timeline";
+ $("controls-help").textContent="Snapshots from a real local run. Select a step to inspect its outbox, attempts and practice receipts.";
+ $("faults").hidden=true;$("retry").hidden=true;$("walkthrough").textContent="Next recorded step";
+ showReplay(0);
+}else{
+ void fetchState().then(()=>label("Ready. Start with the guided demo or choose a fault.")).catch(e=>label(e.message));
+ window.setInterval(()=>{if(!busy&&!document.hidden)void fetchState().catch(e=>label(e.message));},1600);
+}
+
+</script>
+</body>
+</html>

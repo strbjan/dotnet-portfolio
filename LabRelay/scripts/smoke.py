@@ -32,7 +32,7 @@ def request(route, payload=None, ctype="application/json"):
 
 def start(journal):
     process = subprocess.Popen([DOTNET, str(PROJECT/"bin/Debug/net10.0/LabRelay.dll"), "--urls", BASE],
-                               cwd=PROJECT, env={**os.environ,"LABRELAY_JOURNAL":str(journal)},
+                               cwd=PROJECT, env={**os.environ,"LABRELAY_DB":str(journal),"LABRELAY_PRACTICE_URL":"http://127.0.0.1:1/","LABRELAY_ROLE":"lab"},
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(60):
         try:
@@ -52,7 +52,7 @@ def stop(p):
     p.wait(timeout=8)
 
 with tempfile.TemporaryDirectory() as tmp:
-    journal = pathlib.Path(tmp)/"journal.json"
+    journal = pathlib.Path(tmp)/"lab.db"
     app = start(journal)
     def run(name, code, outcome, expected_issue=None):
         status, receipt = request("/api/fixtures/"+name,{})
@@ -88,7 +88,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert request("/api/demo/reset",b"x","text/plain")[0]==415
         _,state = request("/api/inbox")
         assert state["active"][0]["revision"]==2 and len(state["active"])==1
-        assert "not-a-demo" not in journal.read_text()
+        assert b"not-a-demo" not in journal.read_bytes()
     finally:
         stop(app)
 

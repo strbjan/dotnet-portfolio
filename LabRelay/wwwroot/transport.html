@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LabRelay | Delivery control</title>
+<meta name="description" content="A synthetic demo of failed acknowledgements and durable healthcare message delivery.">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="transport.css">
+<script defer src="transport-app.js"></script>
+</head>
+<body>
+<header class="top">
+ <div class="shell mast"><a class="brand" href="./" aria-label="LabRelay laboratory inbox"><span class="mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M7 11h18M7 21h18m-5-5 5-5-5-5m-8 20-5-5 5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Lab<span class="brand-accent">Relay</span></span></a><span id="mode-label" class="mode-label">LOCAL · TWO SERVICES</span></div>
+</header>
+<main class="shell">
+ <section class="intro transport-intro">
+  <div><p class="eyebrow">01 / INTEGRATION RELIABILITY LAB</p><h1>Delivery control</h1><p>What happens when the practice goes offline or never sends its acknowledgement?</p></div>
+  <div class="intro-actions"><a class="secondary inbox-link" href="./">Lab inbox</a><button type="button" class="primary" id="walkthrough">Run resilience demo</button></div>
+ </section>
+ <div class="callout" role="note"><strong>Synthetic only.</strong> Two independent services, real HTTP calls, separate SQLite databases. No connection to a clinical system.</div>
+ <section class="route-card" aria-label="Delivery architecture">
+  <div class="route-node"><p>ORIGIN / 01</p><strong>Laboratory</strong><small>FHIR receipt + outbox in one commit</small><span class="route-status"><i></i> <span id="route-queue">0 in queue</span></span></div>
+  <div class="route-node"><p>TRANSPORT / 02</p><strong>HTTP delivery</strong><small>Retries reuse the same message ID</small><span class="route-status"><i></i> <span id="route-attempts">0 logged attempts</span></span></div>
+  <div class="route-node"><p>RECEIVER / 03</p><strong>Practice</strong><small>Idempotent application + explicit ACK</small><span class="route-status" id="practice-status"><i></i> <span id="route-practice">Checking receiver</span></span></div>
+ </section>
+ <section class="card controls" aria-labelledby="scenario-title">
+  <div><p class="eyebrow">02 / FAULT SIMULATOR</p><h2 id="scenario-title">Control the practice</h2><p id="controls-help">Change receiver behavior, then queue a synthetic report.</p></div>
+  <div id="faults" class="filters fault-buttons"><button type="button" data-fault="online">Online</button><button type="button" data-fault="offline">Offline · 503</button><button type="button" data-fault="drop-next-ack">Lose next ACK</button><button type="button" data-fault="reject">Reject · 422</button><button type="button" class="sample" id="queue-sample">Queue sample</button></div>
+ </section>
+ <ol class="walk-steps" id="walk-steps" hidden></ol>
+ <p class="run-status" id="run-status" role="status">Reading delivery state…</p>
+ <div class="transport-workbench">
+  <section class="card" aria-labelledby="queue-title">
+   <div class="card-head"><p class="eyebrow">03 / DURABLE WORK</p><h2 id="queue-title">Outbox</h2></div>
+   <div class="transport-totals" id="outbox-totals"></div>
+   <div class="queue-list" id="queue"></div>
+  </section>
+  <div class="content">
+   <section class="card" aria-labelledby="trace-title">
+    <div class="card-head trace-head"><div><p class="eyebrow">04 / CORRELATED TRACE</p><h2 id="trace-title">Delivery attempts</h2></div><button type="button" class="secondary" id="retry" disabled>Retry now</button></div>
+    <div class="event-trace" id="trace"></div>
+   </section>
+   <section class="card" aria-labelledby="receiver-title">
+    <div class="card-head"><p class="eyebrow">05 / RECEIVER EVIDENCE</p><h2 id="receiver-title">Practice receipts</h2></div>
+    <div class="receiver-list" id="receiver"></div>
+   </section>
+  </div>
+ </div>
+</main>
+<footer class="shell foot"><span>LABRELAY / TRANSACTIONAL OUTBOX DEMO</span><a href="https://hl7.org/fhir/R4/diagnosticreport.html" target="_blank" rel="noopener noreferrer">HL7 DiagnosticReport</a></footer>
+</body>
+</html>
