@@ -1,0 +1,8 @@
+bin/
+obj/
+*.user
+crate.json
+crate.json.*.tmp
+__pycache__/
+collection.json
+collection.json.*.tmp

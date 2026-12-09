@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="420" viewBox="0 0 660 420">
+  <defs>
+    <pattern id="paper" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 1h1m2 3h1" fill="none" stroke="#8c2813" stroke-opacity=".16"/></pattern>
+    <pattern id="rings" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M0 0 9 9" stroke="#fff" stroke-opacity=".035"/></pattern>
+    <filter id="shadow" x="-35%" y="-35%" width="170%" height="180%"><feDropShadow dx="3" dy="10" stdDeviation="10" flood-color="#321411" flood-opacity=".35"/></filter>
+    <clipPath id="sleeve"><path d="M0 0h250v250H0z"/></clipPath>
+  </defs>
+  <path fill="#f46c43" d="M0 0h660v420H0z"/>
+  <path fill="url(#paper)" d="M0 0h660v420H0z"/>
+  <g stroke="#713625" stroke-opacity=".44" fill="none">
+    <path d="M34 34h592v352H34zM28 34h12m-6-6v12m586-6h12m-6-6v12M28 386h12m-6-6v12m586-6h12m-6-6v12"/>
+    <path d="M51 194h558M330 50v320" stroke-dasharray="3 7"/>
+    <circle cx="330" cy="210" r="151" stroke-dasharray="1 9"/>
+  </g>
+  <g filter="url(#shadow)">
+    <circle cx="421" cy="209" r="134" fill="#201e1c"/>
+    <circle cx="421" cy="209" r="134" fill="url(#rings)"/>
+    <g fill="none" stroke="#eee1c5" opacity=".21">
+      <circle cx="421" cy="209" r="123"/><circle cx="421" cy="209" r="117"/><circle cx="421" cy="209" r="112"/><circle cx="421" cy="209" r="105"/><circle cx="421" cy="209" r="96"/><circle cx="421" cy="209" r="91"/><circle cx="421" cy="209" r="84"/><circle cx="421" cy="209" r="74"/><circle cx="421" cy="209" r="68"/><circle cx="421" cy="209" r="62"/><circle cx="421" cy="209" r="54"/>
+    </g>
+    <path d="M483 103a122 122 0 0 1 36 37m-12 3a108 108 0 0 0-27-28M480 309a116 116 0 0 0 50-59m-10 4a104 104 0 0 1-41 47" fill="none" stroke="#fff" opacity=".27"/>
+    <circle cx="421" cy="209" r="42" fill="#cfe36a"/><circle cx="421" cy="209" r="31" fill="none" stroke="#242222" stroke-dasharray="1 2"/><circle cx="421" cy="209" r="4" fill="#252222"/>
+    <text x="421" y="200" text-anchor="middle" fill="#22211e" font-family="monospace" font-size="8" font-weight="700">CRATE</text>
+    <text x="421" y="224" text-anchor="middle" fill="#22211e" font-family="monospace" font-size="8" font-weight="700">INDEX</text>
+    <g transform="translate(129 93) rotate(-8 125 125)">
+      <g clip-path="url(#sleeve)">
+        <path fill="#d2e276" d="M0 0h250v250H0z"/>
+        <path d="M0 204 250 95v155H0z" fill="#22211e"/>
+        <path d="M-25 210 250 101m-250 128 250-102m-250 119 250-102" fill="none" stroke="#f4efd6" opacity=".39"/>
+        <circle cx="135" cy="106" r="49" fill="#f46c43"/>
+        <path d="M-14 189 260 65m-274 143L260 84" stroke="#272421" stroke-width="1.1"/>
+        <path d="M9 10h232v231H9z" fill="none" stroke="#22211e" stroke-opacity=".5"/>
+        <text x="18" y="41" fill="#22211e" font-family="monospace" font-size="10" letter-spacing="3">CRATE INDEX</text>
+        <text x="16" y="72" fill="#22211e" font-family="serif" font-size="36" font-weight="bold" letter-spacing="-2">SIDE A.</text>
+        <text x="230" y="233" text-anchor="end" fill="#eee7cc" font-family="monospace" font-size="8" letter-spacing="2">CI–001 / STEREO</text>
+      </g>
+    </g>
+  </g>
+  <g fill="#4a2118" font-family="monospace" font-size="10" letter-spacing="2">
+    <text x="56" y="61">CRATE INDEX PRESS</text><text x="607" y="61" text-anchor="end">01</text>
+    <text x="56" y="367">ORIGINAL SLEEVE STUDIES</text><text x="607" y="367" text-anchor="end">33⅓ RPM</text>
+  </g>
+</svg>

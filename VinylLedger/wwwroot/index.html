@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="Crate Index: Deine Vinyl-Wunschliste mit Budget und Angebotsvergleich.">
+  <title>Crate Index — Vinyl-Wunschliste</title>
+  <link rel="icon" href="/art/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+  <script type="module" src="/collection.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="frame strip">
+      <a class="wordmark" href="/" aria-label="Crate Index – Start"><img src="/art/mark.svg" width="30" height="30" alt=""> CRATE<span>INDEX</span></a>
+      <nav class="workspace-nav" aria-label="Ansicht"><button id="show-wishlist" class="view-button mono" aria-pressed="true" type="button">Wunschregal</button><button id="show-collection" class="view-button mono" aria-pressed="false" type="button">Sammlung</button></nav>
+      <span class="local mono"><i></i> Lokal gespeichert</span>
+    </div>
+  </header>
+  <main class="frame">
+    <div id="wishlist-view">
+    <section class="hero" aria-labelledby="headline">
+      <div class="hero-copy">
+        <p class="mono kicker"><span>01</span> &nbsp; / &nbsp; DAS WUNSCHREGAL</p>
+        <h1 id="headline">Gute Platten.<br><em>Faire Preise.</em></h1>
+        <p class="intro">Vergleiche, was wirklich zählt: Pressung, Zustand und Preis inklusive Versand.</p>
+        <button class="action ink" id="new-record" type="button"><b aria-hidden="true">+</b> Platte hinzufügen</button>
+      </div>
+      <div class="artwork" aria-hidden="true"><img src="/art/hero.svg" width="660" height="420" alt=""></div>
+      <div class="hero-foot mono" aria-hidden="true"><span>33⅓ RPM</span><span>STEREO / 12″</span></div>
+    </section>
+    <div class="goods-head">
+      <div><p class="mono eyebrow"><span class="dot">●</span> DIE SAMMLUNG</p><h2>Dein Wunschregal</h2></div>
+      <div class="summary mono" aria-live="polite"><span id="record-count">00 Platten</span><span id="offer-count">00 Angebote</span></div>
+    </div>
+    <p id="status" class="notice" role="status" hidden></p>
+    <div class="empty" id="empty" hidden>
+      <img src="/art/mark.svg" width="50" height="50" alt="">
+      <h3>Noch ist die Kiste leer.</h3>
+      <p>Trag oben deine erste Platte ein oder geh mit fiktiven Angeboten auf Probefahrt.</p>
+      <button class="action ink" id="load-demo" type="button">Beispieldaten laden <span aria-hidden="true">↗</span></button>
+    </div>
+    <div class="desk" id="desk" hidden>
+      <aside class="catalog" aria-label="Platten im Wunschregal">
+        <div class="search-wrap"><label class="sr" for="search">Platten suchen</label><input id="search" type="search" placeholder="Artist oder Titel …"></div>
+        <div id="catalog"></div>
+      </aside>
+      <section id="detail" class="detail" aria-label="Plattendetails"></section>
+    </div>
+    </div>
+    <section id="collection-view" class="collection-view" aria-labelledby="collection-title" hidden>
+      <header class="collection-heading">
+        <p class="mono kicker"><span>02</span> &nbsp; / &nbsp; DIE PLATTENSAMMLUNG</p>
+        <h1 id="collection-title">Deine <em>Sammlung.</em></h1>
+        <p class="intro">Importiere deinen Discogs-Export und finde Pressungen in deinem Regal. Die Datei bleibt in dieser lokalen App.</p>
+      </header>
+      <section class="import-card" aria-labelledby="import-title">
+        <div><h2 id="import-title">Discogs-CSV importieren</h2><p>Beim erneuten Import werden vorhandene Pressungen nicht doppelt angelegt. Eine optionale Spalte <code>Purchase Month</code> (JJJJ-MM) ergänzt den Kaufmonat. <strong>Date Added</strong> ist nicht das Kaufdatum.</p></div>
+        <form id="collection-form"><label for="collection-file" class="mono">CSV auswählen</label><input id="collection-file" type="file" accept=".csv,text/csv" required><button id="collection-import" class="action ink" type="submit">Lokal importieren</button></form>
+        <p id="collection-message" class="notice" role="status" hidden></p>
+      </section>
+      <div class="goods-head collection-head"><div><p class="mono eyebrow"><span class="dot">●</span> DEIN BESTAND</p><h2>Platten nach Kaufmonat</h2></div><div class="summary mono"><span id="collection-count"></span><span id="collection-month-count"></span></div></div>
+      <div class="collection-controls"><label class="sr" for="collection-search">Sammlung durchsuchen</label><input type="search" id="collection-search" placeholder="Artist, Platte, Label oder Kaufmonat …"><button class="action danger compact" id="clear-collection" type="button" hidden>Sammlung leeren</button></div>
+      <div id="collection-groups" aria-live="polite"></div>
+    </section>
+  </main>
+  <footer class="frame colophon mono"><span>CRATE INDEX / VOL. 01</span><span>Keine Accounts. Kein Tracking. Nur Platten.</span></footer>
+  <dialog id="modal" aria-labelledby="modal-title">
+    <form id="form">
+      <header class="modal-head"><div><p class="mono eyebrow">DEIN WUNSCHREGAL</p><h2 id="modal-title"></h2></div><button id="modal-close" class="square" type="button" aria-label="Schließen">×</button></header>
+      <div id="fields" class="fields"></div>
+      <p class="notice" id="error" role="alert" hidden></p>
+      <div class="modal-actions"><button id="remove" class="action danger" type="button" hidden>Löschen</button><button id="save" class="action ink" type="submit">Speichern <span aria-hidden="true">↗</span></button></div>
+    </form>
+  </dialog>
+  <template id="record-fields">
+    <label>Titel<input name="title" maxlength="90" autocomplete="off" required></label>
+    <label>Artist<input name="artist" maxlength="90" autocomplete="off" required></label>
+    <label class="wide">Ausgabe <small>optional</small><input name="format" maxlength="120" placeholder="z. B. 2×LP · 1996 Pressung"></label>
+    <label>Max. Gesamtpreis in €<input name="budget" inputmode="decimal" placeholder="68,00" required maxlength="12"></label>
+    <label>Coverstil<select name="art"><option value="sun">Sonnenuntergang</option><option value="wave">Wellen</option><option value="grid">Nachtschicht</option><option value="groove">Rille</option></select></label>
+  </template>
+  <template id="offer-fields">
+    <label>Shop / Verkäufer<input name="seller" maxlength="80" autocomplete="off" required></label>
+    <label>Zustand (Vinyl)<select name="grade"><option value="?">Nicht angegeben</option><option>M</option><option>NM</option><option>VG+</option><option>VG</option><option>G+</option><option>G</option><option>F</option><option>P</option></select></label>
+    <label>Plattenpreis in €<input name="price" inputmode="decimal" placeholder="44,00" maxlength="12" required></label>
+    <label>Versand in €<input name="shipping" inputmode="decimal" value="0" maxlength="12" required></label>
+    <label class="wide">Link zum Angebot <small>optional</small><input name="url" type="url" maxlength="2048" placeholder="https://…"></label>
+    <output id="offer-preview" class="offer-preview wide" aria-live="polite"></output>
+  </template>
+</body>
+</html>

@@ -1,0 +1,5 @@
+{
+  "profiles": {
+    "VinylLedger": { "commandName": "Project", "applicationUrl": "http://127.0.0.1:5188" }
+  }
+}
