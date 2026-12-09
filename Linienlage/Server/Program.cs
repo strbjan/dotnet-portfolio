@@ -1,0 +1,47 @@
+using System.Net;
+using System.Text.Json;
+using Linienlage.Core;
+using Microsoft.EntityFrameworkCore;
+
+var root=Path.GetFullPath(Environment.GetEnvironmentVariable("LINIENLAGE_STATIC")??"wwwroot");
+var builder=WebApplication.CreateBuilder(new WebApplicationOptions{Args=args,WebRootPath=root});
+var path=Path.GetFullPath(builder.Configuration["LINIENLAGE_DB"]??"data/linienlage.db");
+Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+builder.Services.AddDbContextFactory<SnapshotDb>(options=>options.UseSqlite(new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder{DataSource=path}.ToString()));
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHttpClient("wienerlinien",http=>
+{
+    http.BaseAddress=new Uri("https://www.wienerlinien.at/ogd_realtime/");
+    http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+    http.Timeout=TimeSpan.FromSeconds(6);
+}).ConfigurePrimaryHttpMessageHandler(()=> new HttpClientHandler
+{
+    AllowAutoRedirect=false, UseCookies=false, AutomaticDecompression=DecompressionMethods.All
+});
+builder.Services.AddSingleton<FeedService>();
+var app=builder.Build();
+await using(var scope=app.Services.CreateAsyncScope())
+{
+    await using var db=await scope.ServiceProvider.GetRequiredService<IDbContextFactory<SnapshotDb>>().CreateDbContextAsync();
+    await db.Database.EnsureCreatedAsync();
+}
+var catalogue=JsonSerializer.Deserialize<Network>(
+    await File.ReadAllTextAsync(Path.Combine(root,"data/network.json")),new JsonSerializerOptions(JsonSerializerDefaults.Web))
+    ?? throw new InvalidDataException("GTFS snapshot missing.");
+var stations=catalogue.Stations.Select(s=>s.Id).ToHashSet();
+app.Use(async (ctx,next)=>
+{
+    ctx.Response.Headers["X-Content-Type-Options"]="nosniff";
+    if(ctx.Request.Path.StartsWithSegments("/api"))ctx.Response.Headers.CacheControl="no-store";
+    await next(ctx);
+});
+app.UseDefaultFiles();
+app.UseStaticFiles();
+app.MapGet("/api/config",()=>new {live=true});
+app.MapGet("/api/alerts",(FeedService feeds,CancellationToken cancel)=>
+    feeds.FetchAsync("alerts","trafficInfoList?name=stoerunglang&name=stoerungkurz&name=aufzugsinfo",
+        WienerLinien.Alerts,cancel));
+app.MapGet("/api/departures/{station:int}",async (int station,FeedService feeds,CancellationToken cancel)=>
+    stations.Contains(station) ? Results.Ok(await feeds.FetchAsync("dep:"+station,$"monitor?diva={station}",
+        WienerLinien.Departures,cancel)) : Results.NotFound());
+app.Run();

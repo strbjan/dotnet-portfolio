@@ -1,0 +1,266 @@
+@page "/"
+@using Linienlage.Core
+@using System.Globalization
+@inject HttpClient Http
+@inject IJSRuntime JS
+<PageTitle>Linienlage Wien · Öffi-Leitstelle</PageTitle>
+
+<div class="shell">
+<header class="mast">
+  <div class="brand"><svg viewBox="0 0 42 42" width="42" aria-hidden="true"><rect width="42" height="42" rx="11" fill="#bef26e"/><path d="M10 28l9-15 5 10 8-11" stroke="#13271e" fill="none" stroke-width="2.5"/><circle cx="10" cy="28" r="3" fill="#13271e"/><circle cx="32" cy="12" r="3" fill="#13271e"/></svg><div><strong>Linienlage</strong><small>WIEN / ÖFFI-LEITSTELLE</small></div></div>
+  <div class="actions">
+    <span class="mode @(!demo&&alerts.Status=="live"?"ok":"")">@(demo?"DEMO-MODUS":FeedName(alerts.Status))</span>
+    <button class="outline" aria-pressed="@demo" @onclick="ToggleMode" disabled="@(!liveEnabled||busy)" title="@(!liveEnabled?"Live-Daten über den lokalen ASP.NET-Core-Server":"Ansicht wechseln")">@(demo?"Live-Daten öffnen":"Demo öffnen")</button>
+    <button class="primary" @onclick="Refresh" disabled="@(demo||busy)">@(busy?"Lädt …":"Aktualisieren")</button>
+  </div>
+</header>
+<section class="intro">
+  <div><p class="kicker">WIENER NETZ / LAGEBILD</p><h1>Was fährt. Was sich ändert.</h1><p>Linien im Blick, Meldungen im Kontext. Wähle eine Station oder markiere deinen Weg.</p></div>
+  <div class="clock"><span>DATENSTAND</span><strong>@(demo?"Vorgeführter Vorfall":Time(alerts.FetchedAt))</strong><small>@(demo?"Alle Meldungen und Abfahrten in dieser Ansicht sind Beispiele.":alerts.Note??"Echtzeitmeldungen der Wiener Linien")</small></div>
+</section>
+@if (network is null) { <p class="pending" role="status">@startup</p> }
+else
+{
+<div class="workspace">
+  <section class="panel map-panel">
+    <div class="bar"><div><p class="kicker">NETZKARTE</p><h2>Wien auf einen Blick</h2></div><div class="zooms"><button class="outline" @onclick="ZoomOut" aria-label="Karte verkleinern">−</button><button class="outline" @onclick="ResetZoom">Übersicht</button><button class="outline" @onclick="ZoomIn" aria-label="Karte vergrößern">+</button></div></div>
+    <div class="line-filter" aria-label="Linienfilter">
+      <button class="all" aria-pressed="@(lineFilter is null)" @onclick="()=>Filter(null)">Alle Linien</button>
+      @foreach(var line in network.Lines) { <button class="route-pill" style="@($"--route:{line.Color}")" aria-pressed="@(lineFilter==line.Id)" @onclick="()=>Filter(line.Id)">@line.Id</button> }
+    </div>
+    <div class="map-frame">
+      <svg class="map" viewBox="@ViewBox" aria-label="Geografischer Ausschnitt mit ausgewählten Linien und Stationen">
+        <defs><pattern id="tiles" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" fill="none" stroke="#2c3b38" stroke-width=".65"/></pattern></defs>
+        <rect x="0" y="0" width="1000" height="1100" fill="#152420"/><rect x="0" y="0" width="1000" height="1100" fill="url(#tiles)"/>
+        <path d="M190 170 Q245 259 341 297 T488 411 Q556 473 691 585 T905 750" class="river"/>
+        <path d="M233 260 Q310 342 386 408 T503 507 Q546 529 609 568" class="canal"/>
+        @foreach(var r in network.Lines) {
+          <polyline points="@Path(r.Points)" stroke="@r.Color" class="track @LineStyle(r.Id)" />
+        }
+        @foreach(var s in network.Stations.Where(StationVisible))
+        {
+          <circle class="station @StationStyle(s)" cx="@Num(s.Point[0])" cy="@Num(s.Point[1])" r="@(s.Id==selectedId?7:4)"
+            @onclick="()=>Select(s.Id)" data-station="@s.Id"><title>@s.Name · @string.Join(", ",s.Lines)</title></circle>
+        }
+        @if (Selected is { } mark)
+        {
+          <g class="label" transform="@($"translate({Num(mark.Point[0]+12)} {Num(mark.Point[1]-11)})")">
+            <rect x="-5" y="-15" width="@Math.Min(185,mark.Name.Length*8+9)" height="22" rx="4" />
+            <text>@mark.Name</text>
+          </g>
+        }
+        <text class="map-water" x="540" y="465" transform="rotate(38 540 465)">DONAU</text>
+      </svg>
+      <span class="map-key"><i></i> Station gemeldet</span>
+    </div>
+    <div class="map-foot"><span>@network.Lines.Length Linien · @network.Stations.Length Stationen</span><span>GTFS @network.Date · Linienauswahl · Gewässer schematisch</span></div>
+  </section>
+  <aside class="right-stack">
+    <section class="panel board">
+      <div class="bar"><div><p class="kicker">MELDUNGSBOARD</p><h2>Was ist betroffen?</h2></div><strong class="count">@FilteredAlerts.Length</strong></div>
+      @if (FilteredAlerts.Length==0) { <p class="empty">@(alerts.Status=="unavailable"?"Der Feed ist nicht erreichbar. Es lässt sich nicht prüfen, ob eine Störung vorliegt.":"Keine Meldung für diesen Filter im angezeigten Datenstand.")</p> }
+      else {
+      <div class="alert-list" aria-label="Störungsmeldungen">
+        @foreach(var a in FilteredAlerts)
+        {
+          <button class="alert-item" aria-pressed="@(active?.Id==a.Id)" @onclick="()=>PickAlert(a)">
+            <span class="alert-tag">@(a.Category=="aufzugsinfo"?"AUFZUG":a.Starts>DateTimeOffset.UtcNow?"GEPLANT":"BETRIEB")</span>
+            <strong>@a.Title</strong><span>@(a.Lines.Length>0?string.Join(" · ",a.Lines):"Linie nicht angegeben")</span>
+          </button>
+        }
+      </div>
+      }
+      @if(active is { } a2)
+      {
+        <div class="alert-detail">
+          <div class="row"><strong>Meldungsdetails</strong><button class="text-button" @onclick="()=>active=null">Schließen</button></div>
+          <p>@a2.Detail</p>
+          <small>@(a2.Station is null?"Nur Linienbezug. Kein genauer Abschnitt bestätigt.":$"Explizit genannte Station: {a2.Station}")</small>
+          @if(a2.Ends.HasValue){<small>Gemeldetes Ende: @Time(a2.Ends)</small>}
+        </div>
+      }
+    </section>
+    <section class="panel station-board">
+      <div class="bar"><div><p class="kicker">ABFAHRTEN / @FeedName(departures.Status)</p><h2>@(Selected?.Name??"Station wählen")</h2></div></div>
+      <label class="sr" for="station-picker">Station auswählen</label>
+      <select id="station-picker" value="@selectedId" @onchange="StationChanged">
+        @foreach(var s in network.Stations.OrderBy(s=>s.Name)) { <option value="@s.Id">@s.Name (@string.Join(" / ",s.Lines))</option> }
+      </select>
+      <div class="dep-header"><span>LINIE / RICHTUNG</span><span>ABFAHRT</span></div>
+      @if(departures.Note is { } note){<p class="notice">@note</p>}
+      @foreach(var d in departures.Items.Take(6))
+      {
+        <div class="departure"><div><span class="mini">@d.Line</span><span>@d.Direction</span></div><strong>@DepartureText(d)</strong></div>
+      }
+      @if(departures.Items.Length==0&&departures.Note is null){<p class="empty">Keine Abfahrten im aktuellen Datenstand.</p>}
+      @if(!demo&&departures.FetchedAt.HasValue){<small class="stamp">Abgerufen: @Time(departures.FetchedAt) · Planzeiten sind markiert</small>}
+    </section>
+  </aside>
+</div>
+<section class="panel commute">
+  <div class="bar"><div><p class="kicker">MEINE WEGE</p><h2>Pendelstrecke merken</h2></div><span class="subtle">Nur in diesem Browser</span></div>
+  <p>Wähle zwei Stationen auf derselben Linie. Die App markiert Meldungen mit Stations- oder Linienbezug, berechnet aber keine Ersatzroute.</p>
+  <div class="commute-fields">
+    <label>Linie <select @bind="commuteLine" @bind:after="ResetEndpoints">@foreach(var r in network.Lines){<option>@r.Id</option>}</select></label>
+    <label>Von <select @bind="from">@foreach(var s in CommuteStations){<option value="@s.Id">@s.Name</option>}</select></label>
+    <label>Nach <select @bind="to">@foreach(var s in CommuteStations){<option value="@s.Id">@s.Name</option>}</select></label>
+    <button class="primary" @onclick="SaveRoute" disabled="@(from==to)">Weg speichern</button>
+  </div>
+  @foreach(var w in watches)
+  {
+    var a=network.Stations.FirstOrDefault(x=>x.Id==w.From);
+    var b=network.Stations.FirstOrDefault(x=>x.Id==w.To);
+    if(a is not null&&b is not null)
+    {
+      <div class="watch"><div><strong>@w.Line · @a.Name – @b.Name</strong><small>@WatchLabel(w,a,b)</small></div><button class="outline" @onclick="()=>RemoveRoute(w)">Entfernen</button></div>
+    }
+  }
+  <p class="sr" aria-live="polite">@changeStatus</p>
+</section>
+}
+<footer><span>Portfolio-Projekt · keine offizielle Auskunft</span><span>Daten: <a href="https://www.data.gv.at/katalog/dataset/cfba4373-a654-3e0b-80f8-348738169f95">Stadt Wien / Wiener Linien</a> · CC BY 4.0</span></footer>
+</div>
+
+@code {
+    private Network? network;
+    private Station? Selected=>network?.Stations.FirstOrDefault(s=>s.Id==selectedId);
+    private record Settings(bool Live);
+    public sealed record Watch(string Line,int From,int To);
+    private bool liveEnabled,demo=true,busy;
+    private string startup="Lade die Netzkarte …",changeStatus="";
+    private Feed<Alert> alerts=new("demo",null,[]);
+    private Feed<Departure> departures=new("demo",null,[]);
+    private Alert? active;
+    private string? lineFilter;
+    private int selectedId=60201320;
+    private string commuteLine="U3";
+    private int from,to,zoom;
+    private Watch[] watches=[];
+    private string ViewBox=>zoom==0?"75 197 727 661":
+        string.Create(CultureInfo.InvariantCulture,$"{Math.Clamp((Selected?.Point[0]??430)-220,73,355)} {Math.Clamp((Selected?.Point[1]??520)-200,195,452)} 450 408");
+    private Station[] CommuteStations=>network?.Stations.Where(x=>x.Lines.Contains(commuteLine)).OrderBy(x=>x.Name).ToArray()??[];
+    private Alert[] FilteredAlerts=>alerts.Items.Where(a=>lineFilter is null||Impact.ReferencesLine(a,lineFilter)).ToArray();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            network=await Http.GetFromJsonAsync<Network>("data/network.json");
+            if(network is null)throw new InvalidDataException("Leere Netzkarte");
+            if(Selected is null)selectedId=network.Stations[0].Id;
+            ResetEndpoints();
+            try {liveEnabled=(await Http.GetFromJsonAsync<Settings>("api/config"))?.Live==true;} catch(HttpRequestException){}
+            demo=!liveEnabled;
+            if(demo) LoadDemo(); else await Refresh();
+            try {watches=await JS.InvokeAsync<Watch[]>("linienlage.read")??[];} catch(JSException){}
+        }
+        catch(Exception ex) when(ex is HttpRequestException or System.Text.Json.JsonException or InvalidDataException)
+        { startup="Die Netzkarte konnte nicht geladen werden. Bitte lade die Seite neu."; }
+    }
+    private void Filter(string? id){lineFilter=id;if(active is not null&&id is not null&&!Impact.ReferencesLine(active,id))active=null;}
+    private async Task PickAlert(Alert item)
+    {
+        active=active?.Id==item.Id?null:item;
+        if(active?.Station is { } name&&network?.Stations.FirstOrDefault(s=>string.Equals(s.Name,name,StringComparison.OrdinalIgnoreCase)) is { } hit)
+            await Select(hit.Id);
+    }
+    private bool StationVisible(Station s)=>lineFilter is null||s.Lines.Contains(lineFilter)||s.Id==selectedId;
+    private string StationStyle(Station s)=>$"{(active is not null&&Impact.ReferencesStation(active,s)?"impact ":"")}{(s.Id==selectedId?"selected":"")}";
+    private string LineStyle(string l)=>lineFilter is not null&&lineFilter!=l?"quiet":
+        active is null?"":Impact.ReferencesLine(active,l)?"affected":"quiet";
+    private static string Num(double n)=>n.ToString("0.#",CultureInfo.InvariantCulture);
+    private static string Path(double[][] points)=>string.Join(" ",points.Select(p=>Num(p[0])+","+Num(p[1])));
+    private void ZoomOut()=>zoom=0;
+    private void ResetZoom()=>zoom=0;
+    private void ZoomIn()=>zoom=1;
+    private async Task StationChanged(ChangeEventArgs e){if(int.TryParse(e.Value?.ToString(),out var id))await Select(id);}
+    private async Task Select(int id)
+    {
+        selectedId=id;
+        if(demo) {SetDemoDepartures();return;}
+        await GetDepartures(id);
+    }
+    private async Task ToggleMode()
+    {
+        demo=!demo;active=null;lineFilter=null;
+        if(demo)LoadDemo();else await Refresh();
+    }
+    private async Task Refresh()
+    {
+        if(demo||busy)return;
+        busy=true;
+        try
+        {
+            alerts=await Get<Alert>("api/alerts");
+            if(active is not null)active=alerts.Items.FirstOrDefault(a=>a.Id==active.Id);
+            // Separate provider calls so that the gateway can respect its minimum spacing.
+            await Task.Delay(1100);
+            if(!demo)await GetDepartures(selectedId);
+        }
+        finally{busy=false;}
+    }
+    private async Task GetDepartures(int id)
+    {
+        departures=new("loading",null,[],"Abfahrten werden abgefragt …");
+        var result=await Get<Departure>("api/departures/"+id);
+        if(id==selectedId&&!demo)departures=result;
+    }
+    private async Task<Feed<T>> Get<T>(string uri)
+    {
+        using var max=new CancellationTokenSource(TimeSpan.FromSeconds(12));
+        try {return await Http.GetFromJsonAsync<Feed<T>>(uri,max.Token)??new("unavailable",null,[]);}
+        catch(Exception e) when(e is HttpRequestException or System.Text.Json.JsonException or OperationCanceledException)
+        {return new("unavailable",null,[],"Die Verbindung konnte nicht bestätigt werden. Bitte aktualisieren.");}
+    }
+    private void LoadDemo()
+    {
+        alerts=new("demo",null,[
+            new("demo-u3","U3: Betriebsstörung","Vorführfall: Die U3 fährt im Abschnitt Landstraße – Rochusgasse unregelmäßig. Im Beispiel ist die Station Rochusgasse ausdrücklich genannt.","stoerunglang",["U3"],"Rochusgasse",null,null),
+            new("demo-u4","Spittelau: Aufzug außer Betrieb","Vorführfall: Der Aufzug zwischen U4 und Zwischengeschoß ist nicht verfügbar.","aufzugsinfo",["U4","U6"],"Spittelau",null,null),
+            new("demo-d","D: Geänderte Linienführung","Vorführfall: Die Straßenbahn D wird umgeleitet. Es ist keine einzelne Station bestätigt.","stoerungkurz",["D"],null,null,null)
+        ]);
+        SetDemoDepartures();
+    }
+    private void SetDemoDepartures()
+    {
+        var time=DateTimeOffset.UtcNow;
+        departures=new("demo",null,(Selected?.Lines??["U3"]).SelectMany((line,i)=>new[]
+        {
+            new Departure(line,"Beispielrichtung A",time.AddMinutes(2+i),time.AddMinutes(3+i),false),
+            new Departure(line,"Beispielrichtung B",time.AddMinutes(6+i),null,false)
+        }).OrderBy(d=>d.Realtime??d.Planned).ToArray());
+    }
+    private void ResetEndpoints(){var all=CommuteStations;if(all.Length>1){from=all[0].Id;to=all[^1].Id;}}
+    private async Task SaveRoute()
+    {
+        if(from==to||watches.Length>=12||!CommuteStations.Any(s=>s.Id==from)||!CommuteStations.Any(s=>s.Id==to))return;
+        var item=new Watch(commuteLine,from,to);
+        if(watches.Contains(item)){changeStatus="Dieser Weg ist schon gespeichert.";return;}
+        watches=[..watches,item];await Persist("Weg gespeichert.");
+    }
+    private async Task RemoveRoute(Watch w){watches=watches.Where(x=>x!=w).ToArray();await Persist("Weg entfernt.");}
+    private async Task Persist(string status){try{await JS.InvokeVoidAsync("linienlage.write",(object)watches);changeStatus=status;}catch(JSException){changeStatus="Speichern im Browser nicht möglich.";}}
+    private string WatchLabel(Watch w,Station a,Station b)
+    {
+        if(alerts.Status=="unavailable")return "Nicht prüfbar · Meldungsfeed nicht verfügbar";
+        if(alerts.Items.Any(x=>Impact.ReferencesStation(x,a)||Impact.ReferencesStation(x,b)))return "Station gemeldet";
+        if(alerts.Items.Any(x=>Impact.ReferencesLine(x,w.Line)))return "Linie gemeldet · Abschnitt offen";
+        return "Kein Bezug im angezeigten Datenstand";
+    }
+    private static string FeedName(string status)=>status switch{"demo"=>"DEMO","live"=>"LIVE","stale"=>"ALTER DATENSTAND","loading"=>"LÄDT",_=>"NICHT VERFÜGBAR"};
+    private static string Time(DateTimeOffset? t)
+    {
+        if(t is null)return "Nicht verfügbar";
+        try{return TimeZoneInfo.ConvertTimeBySystemTimeZoneId(t.Value,"Europe/Vienna").ToString("dd.MM. HH:mm",CultureInfo.InvariantCulture)+" Wien";}
+        catch(TimeZoneNotFoundException){return t.Value.ToUniversalTime().ToString("dd.MM. HH:mm",CultureInfo.InvariantCulture)+" UTC";}
+    }
+    private string DepartureText(Departure d)
+    {
+        if(d.Cancelled)return "Ausfall";
+        var time=d.Realtime??d.Planned;
+        if(time is null)return "unbekannt";
+        if(departures.Status=="stale")return Time(time)+" (alt)";
+        var mins=Math.Max(0,Math.Ceiling((time.Value-DateTimeOffset.UtcNow).TotalMinutes));
+        return (mins==0?"jetzt":$"{mins:0} min")+(d.Realtime is null?" · Plan":"");
+    }
+}
