@@ -13,11 +13,11 @@ without storing a duplicate result at the practice.
 
 | Platform | Download | Start |
 | --- | --- | --- |
-| macOS 14+ · Apple Silicon (M series) | [DMG](https://github.com/strbjan/dotnet-portfolio/releases/download/labrelay-desktop-v1.0.0/LabRelay-Desktop-macOS-AppleSilicon.dmg) | Open DMG, drag **LabRelay Desktop** to Applications |
-| macOS 14+ · Intel | [DMG](https://github.com/strbjan/dotnet-portfolio/releases/download/labrelay-desktop-v1.0.0/LabRelay-Desktop-macOS-Intel.dmg) | Open DMG, drag **LabRelay Desktop** to Applications |
-| Windows 10/11 · x64 | [ZIP](https://github.com/strbjan/dotnet-portfolio/releases/download/labrelay-desktop-v1.0.0/LabRelay-Desktop-Windows-x64.zip) | Extract the **entire** ZIP, then double-click **LabRelayDesktop.exe** |
+| macOS 14+ · Apple Silicon (M series) | [DMG](https://github.com/strbjan/dotnet-portfolio/releases/download/labrelay-desktop-v1.1.0/LabRelay-Desktop-macOS-AppleSilicon.dmg) | Open DMG, drag **LabRelay Desktop** to Applications |
+| macOS 14+ · Intel | [DMG](https://github.com/strbjan/dotnet-portfolio/releases/download/labrelay-desktop-v1.1.0/LabRelay-Desktop-macOS-Intel.dmg) | Open DMG, drag **LabRelay Desktop** to Applications |
+| Windows 10/11 · x64 | [ZIP](https://github.com/strbjan/dotnet-portfolio/releases/download/labrelay-desktop-v1.1.0/LabRelay-Desktop-Windows-x64.zip) | Extract the **entire** ZIP, then double-click **LabRelayDesktop.exe** |
 
-[Release notes and SHA-256 checksums](https://github.com/strbjan/dotnet-portfolio/releases/tag/labrelay-desktop-v1.0.0) ·
+[Release notes and SHA-256 checksums](https://github.com/strbjan/dotnet-portfolio/releases/tag/labrelay-desktop-v1.1.0) ·
 [Package verification runs](https://github.com/strbjan/dotnet-portfolio/actions/workflows/labrelay-desktop.yml)
 
 No SDK, browser, admin rights, database setup, or network connection is
@@ -36,6 +36,15 @@ is a separate no-install alternative.
 2. Watch delivery recover under the same message ID.
 3. Reopen **Lost ACK** and compare the unconfirmed sender state with the committed practice row.
 4. Compare **Safe retry**: the same ID comes back as a duplicate acknowledgement. There is only one practice application for this revision.
+5. Switch between **Sender attempts** and **Receiver receipt** to compare the
+   evidence from the two databases. **Copy ID** puts the exact dispatch ID on
+   your clipboard. Use the arrow buttons or Left/Right keys after the run.
+
+The interface reveals progressively more detail: delivery path, checkpoint,
+then evidence. The signal animation illustrates the currently selected
+checkpoint, not a packet capture. Statuses have text labels independent of
+color; **Reduce motion** disables the moving signal. The screenshot above
+shows the actual app after running the live experiment and opening the receiver view.
 
 The C# Avalonia window calls the same ASP.NET Core transport used in
 [LabRelay](../LabRelay/). Neither screenshot playback nor a web view is used.

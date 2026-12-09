@@ -1,7 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="LabRelayDesktop.MainWindow"
-        Title="LabRelay • Reliability Workbench" Width="1136" Height="820"
+        Title="LabRelay • Reliability Workbench" Width="1136" Height="900"
         MinWidth="780" MinHeight="570" WindowStartupLocation="CenterScreen"
         Background="#0D141F" Foreground="#EDF5F9"
         Icon="avares://LabRelayDesktop/Assets/LabRelay.png">
@@ -35,12 +35,25 @@
       <Setter Property="Padding" Value="11,8"/><Setter Property="Margin" Value="0,0,7,0"/>
       <Setter Property="MinHeight" Value="38"/><Setter Property="FontSize" Value="12"/>
     </Style>
+    <Style Selector="Border.chip">
+      <Setter Property="Background" Value="#182A38"/><Setter Property="BorderBrush" Value="#304759"/>
+      <Setter Property="CornerRadius" Value="7"/><Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="8,4"/>
+    </Style>
+    <Style Selector="Button.tool">
+      <Setter Property="MinHeight" Value="30"/><Setter Property="Padding" Value="10,5"/>
+      <Setter Property="FontSize" Value="12"/><Setter Property="CornerRadius" Value="7"/>
+    </Style>
+    <Style Selector="Button.tool.active">
+      <Setter Property="Background" Value="#204339"/><Setter Property="Foreground" Value="#ABFFE8"/>
+      <Setter Property="BorderBrush" Value="#74E5C8"/>
+    </Style>
     <Style Selector="Button.stage.active">
       <Setter Property="BorderBrush" Value="#7CE5CB"/><Setter Property="Foreground" Value="#96F3DB"/>
     </Style>
   </Window.Styles>
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Margin="32,25,32,25" Spacing="16" MaxWidth="1250">
+    <StackPanel Margin="32,25,32,25" Spacing="13" MaxWidth="1250">
       <Grid ColumnDefinitions="Auto,*,Auto">
         <Image Source="avares://LabRelayDesktop/Assets/LabRelay.png" Width="40" Height="40" Margin="0,0,12,0"/>
         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
@@ -53,6 +66,12 @@
       </Grid>
 
       <Border Classes="panel" Padding="23,19">
+        <Border.Background>
+          <LinearGradientBrush StartPoint="0%,50%" EndPoint="100%,50%">
+            <GradientStop Color="#152030" Offset="0"/>
+            <GradientStop Color="#142936" Offset="1"/>
+          </LinearGradientBrush>
+        </Border.Background>
         <Grid ColumnDefinitions="*,Auto">
           <StackPanel Spacing="7" Margin="0,0,18,0">
             <TextBlock Text="SCENARIO 01   /   DELIVERY UNDER FAILURE" Classes="eyebrow"/>
@@ -72,10 +91,36 @@
       </Grid>
 
       <Border Classes="panel">
-        <StackPanel Spacing="7">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="7" Margin="0,0,20,0">
           <TextBlock Name="StageLabel" Text="MISSION BRIEF" Classes="eyebrow"/>
           <TextBlock Name="StageTitle" Text="Start the live experiment" FontSize="23" FontWeight="SemiBold" TextWrapping="Wrap"/>
           <TextBlock Name="StageDetail" Classes="muted" Text="The app launches two local .NET services and guides you through a real HTTP and SQLite failure scenario. No recorded playback."/>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+            <Button Name="PreviousButton" Classes="tool" IsEnabled="False" Click="PreviousStep" Content="←" AutomationProperties.Name="Previous checkpoint"/>
+            <Button Name="NextButton" Classes="tool" IsEnabled="False" Click="NextStep" Content="→" AutomationProperties.Name="Next checkpoint"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <Border Classes="panel" Padding="19,13">
+        <StackPanel Spacing="4">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="SIGNAL PATH" Classes="eyebrow"/>
+            <TextBlock Grid.Column="1" Name="SignalLabel" Text="READY / NO TRAFFIC" Classes="small"/>
+          </Grid>
+          <Grid Height="28" Name="SignalTrack" SizeChanged="ResizeSignal" ClipToBounds="True">
+            <Border Name="SignalLine" Height="2" Background="#3A5668" VerticalAlignment="Center" CornerRadius="1"/>
+            <Canvas>
+              <Ellipse Name="LabNode" Width="13" Height="13" Canvas.Top="7" Fill="#152231" Stroke="#80E8CD" StrokeThickness="2"/>
+              <Ellipse Name="HttpNode" Width="13" Height="13" Canvas.Top="7" Fill="#152231" Stroke="#53768A" StrokeThickness="2"/>
+              <Ellipse Name="PracticeNode" Width="13" Height="13" Canvas.Top="7" Fill="#152231" Stroke="#53768A" StrokeThickness="2"/>
+              <Border Name="SignalPacket" Width="8" Height="8" CornerRadius="4" Canvas.Top="10" Background="#85F4D6" IsVisible="False">
+                <Border.RenderTransform><TranslateTransform /></Border.RenderTransform>
+              </Border>
+            </Canvas>
+          </Grid>
         </StackPanel>
       </Border>
 
@@ -103,19 +148,27 @@
         </Border>
       </Grid>
 
-      <Border Classes="panel">
+      <Border Classes="panel" Padding="19,15">
         <StackPanel Spacing="9">
-          <Grid ColumnDefinitions="*,Auto">
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
             <TextBlock Text="DELIVERY EVIDENCE" Classes="eyebrow" VerticalAlignment="Center"/>
-            <TextBlock Grid.Column="1" Name="MessageId" Text="Waiting for first message" Classes="small" TextAlignment="Right"/>
+            <TextBlock Grid.Column="1" Name="MessageId" Text="Waiting for first message" Classes="small" VerticalAlignment="Center" TextAlignment="Right"/>
+            <Button Grid.Column="2" Name="CopyButton" Classes="tool" Click="CopyId" IsEnabled="False" Content="Copy ID"/>
           </Grid>
-          <TextBlock Name="AttemptTrace" Classes="muted" Text="No attempts yet. Once the run starts, select a completed checkpoint to inspect the sender’s evidence."/>
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Button Name="SenderButton" Classes="tool active" Click="ShowSender" IsEnabled="False" Content="Sender attempts"/>
+            <Button Name="ReceiverButton" Classes="tool" Click="ShowReceiver" IsEnabled="False" Content="Receiver receipt"/>
+          </StackPanel>
+          <StackPanel Name="EvidenceRows" Spacing="6">
+            <TextBlock Classes="muted" Text="Start the experiment to see the timestamped evidence from both sides."/>
+          </StackPanel>
         </StackPanel>
       </Border>
 
-      <Grid ColumnDefinitions="*,Auto">
-        <TextBlock Text="ASP.NET Core · Avalonia · SQLite" Classes="small"/>
-        <TextBlock Grid.Column="1" Text="LOOPBACK ONLY   /   NO PATIENT DATA" Classes="small"/>
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="15">
+        <TextBlock Text="ASP.NET Core · Avalonia · SQLite" Classes="small" VerticalAlignment="Center"/>
+        <TextBlock Grid.Column="1" Text="LOOPBACK ONLY   /   NO PATIENT DATA" Classes="small" VerticalAlignment="Center"/>
+        <CheckBox Grid.Column="2" Name="ReduceMotion" Content="Reduce motion" FontSize="11" MinHeight="24" IsCheckedChanged="ChangeMotion"/>
       </Grid>
     </StackPanel>
   </ScrollViewer>
