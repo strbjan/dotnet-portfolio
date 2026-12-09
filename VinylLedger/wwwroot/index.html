@@ -63,6 +63,11 @@
       </section>
       <div class="goods-head collection-head"><div><p class="mono eyebrow"><span class="dot">●</span> DEIN BESTAND</p><h2>Platten nach Kaufmonat</h2></div><div class="summary mono"><span id="collection-count"></span><span id="collection-month-count"></span></div></div>
       <div class="collection-controls"><label class="sr" for="collection-search">Sammlung durchsuchen</label><input type="search" id="collection-search" placeholder="Artist, Platte, Label oder Kaufmonat …"><button class="action danger compact" id="clear-collection" type="button" hidden>Sammlung leeren</button></div>
+      <section class="auto-covers" aria-labelledby="auto-cover-title">
+        <div><h3 id="auto-cover-title">Fehlende Cover finden</h3><p>Nur der Albumtitel geht an Wikidata. Der Artist wird hier verglichen; Cover Art Archive bzw. Internet Archive erhält nur die öffentliche Release-Group-ID. Ohne eindeutigen Treffer bleibt der Platzhalter.</p></div>
+        <div class="auto-cover-actions"><button class="action ink compact" id="find-covers" type="button" disabled>Cover automatisch finden</button><button class="action compact" id="stop-covers" type="button" hidden>Stoppen</button><label class="auto-option"><input id="auto-covers-on-import" type="checkbox" disabled> Nach Import automatisch suchen</label></div>
+        <div class="auto-progress" id="auto-progress" hidden><label class="sr" for="cover-meter">Fortschritt der Cover-Suche</label><progress id="cover-meter" max="1" value="0"></progress><p id="auto-cover-status" role="status"></p></div>
+      </section>
       <div id="collection-groups" aria-live="polite"></div>
     </section>
   </main>
@@ -73,6 +78,17 @@
       <div id="fields" class="fields"></div>
       <p class="notice" id="error" role="alert" hidden></p>
       <div class="modal-actions"><button id="remove" class="action danger" type="button" hidden>Löschen</button><button id="save" class="action ink" type="submit">Speichern <span aria-hidden="true">↗</span></button></div>
+    </form>
+  </dialog>
+  <dialog id="cover-modal" aria-labelledby="cover-title">
+    <form id="cover-form">
+      <header class="modal-head"><div><p class="mono eyebrow">DEINE SAMMLUNG</p><h2 id="cover-title">Cover verwalten</h2></div><button id="cover-close" class="square" type="button" aria-label="Schließen">×</button></header>
+      <div id="cover-preview" class="cover-preview"></div>
+      <p class="cover-help">PNG, JPEG oder WebP bis 5 MiB. Das Bild bleibt auf diesem Gerät.</p>
+      <label for="cover-file" class="mono">Coverdatei auswählen</label>
+      <input id="cover-file" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" required>
+      <p class="notice" id="cover-error" role="alert" hidden></p>
+      <div class="modal-actions"><button id="remove-cover" class="action danger" type="button" hidden>Cover entfernen</button><button id="save-cover" class="action ink" type="submit">Cover speichern <span aria-hidden="true">↗</span></button></div>
     </form>
   </dialog>
   <template id="record-fields">

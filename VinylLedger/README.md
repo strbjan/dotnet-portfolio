@@ -22,7 +22,7 @@ Vinyl__DataDir="$(mktemp -d)" dotnet run
 - Enter the seller, item price, actual shipping, and vinyl grade; listing links are optional.
 - Compare offers sorted by their total. Filter by minimum condition to see the cheapest eligible offer; offers with an unknown grade are excluded when a minimum is set.
 - Try **After Hours Transit**: the cheapest example is €50.90 delivered (VG+). Select **NM oder besser** and the lowest qualifying price becomes €60.80.
-- Edit or remove records and offers with the pencil controls. Real records are not sent to any service.
+- Edit or remove wishlist records and offers with the pencil controls. The wishlist never calls a third-party service.
 
 ## Under the sleeve
 
@@ -42,3 +42,21 @@ AI-assisted portfolio project. No actual user records, storefront listings, offi
 Open **Sammlung** and import a UTF-8 Discogs collection CSV (up to 1 MiB / 10,000 rows). Artist and Title are required; the standard Discogs identifiers and release metadata are read when present. Optional `Purchase Month` values use `YYYY-MM`. Missing months remain unknown: a Discogs **Date Added** is not a purchase date. The app groups by recorded purchase month and displays import counts.
 
 Reimports match a Discogs release ID first, with a deterministic normalized metadata key for rows without IDs. This tracks one row per pressing, not multiple physical copies of an identical release. Blank months on reimport retain a previously known month. Collection data is stored separately in local `collection.json`; clearing the collection leaves the wishlist untouched. Never commit your own exports or collection files. There is no Discogs connection and no network request to an outside service during import.
+
+### Album covers
+
+In **Sammlung**, use **+ Cover** next to a record to attach a local PNG, JPEG or WebP (up to 5 MiB, 6,000px per side and 24 MP). Replacing a cover updates only the cover; reimporting preserves it. If the CSV included a release ID, **Auf Discogs öffnen** opens that exact public release page in a separate tab. Manual uploads never leave the device. Use an image you're entitled to keep locally, and never commit real collection files or covers.
+
+The app stores image bytes under `covers/` in its existing private data directory, not in the application or its public static files. The collection APIs resolve image lookups by release key. Clearing the collection also removes its locally saved covers.
+
+### Find missing covers (optional)
+
+In **Sammlung**, click **Cover automatisch finden** to look up all blank cover slots. Nothing is sent on a regular import unless you explicitly check **Nach Import automatisch suchen**. That disabled-by-default preference is saved locally, so it survives reopening the Mac app. Reopening the app alone never starts a search. You can stop a running batch; covers already saved remain. Existing images, including manually added ones, aren't overwritten.
+
+The server sends the album title to Wikidata and compares the reported artist locally. It only requests an image when the public data identifies one unambiguous MusicBrainz album release group, ignoring singles and uncertain results. Cover Art Archive / Internet Archive receive only the public release-group ID or its image path. No CSV, purchase months, Discogs collection IDs, account details, or purchase information are transmitted. The result is a release-group image, not guaranteed to match every individual pressing. No image is shown when metadata is ambiguous, a service is temporarily unavailable, or no cover is provided.
+
+Provider responses are bounded by byte/time limits; redirects are HTTPS and restricted to Cover Art Archive / Internet Archive domains; saved files pass the same raster checks as manual uploads. Batches query one release at a time; recent definitive misses are cached in memory. To run deterministic provider checks without making any public requests:
+
+```sh
+dotnet run --project tests/ResolverChecks/VinylLedger.ResolverTests.csproj
+```

@@ -3,11 +3,14 @@ import json
 import os
 from pathlib import Path
 import socket
+import struct
 import subprocess
+import zlib
 import tempfile
 import time
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[1]
 with socket.socket() as sock:
@@ -19,8 +22,12 @@ def request(path, method="GET", body=None, expected=200, extra=None):
     headers = {"X-Crate-Index": "1", **(extra or {})}
     data = None
     if body is not None:
-        data = json.dumps(body).encode()
-        headers["Content-Type"] = "application/json"
+        if isinstance(body, bytes):
+            data = body
+            headers.setdefault("Content-Type", "application/octet-stream")
+        else:
+            data = json.dumps(body).encode()
+            headers["Content-Type"] = "application/json"
     req = Request(BASE + path, data=data, headers=headers, method=method)
     try:
         resp = urlopen(req, timeout=3)
@@ -62,6 +69,16 @@ def stop(process):
         process.kill()
         process.wait()
 
+
+
+def png(red=38, green=88, blue=123):
+    """A synthetic 1x1 PNG, built without outside data or dependencies."""
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
+    return (b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(bytes([0, red, green, blue])))
+            + chunk(b"IEND", b""))
 
 def main():
     record = dict(title="Soul & Dust", artist="Fiktiver Artist", format="LP", art="sun", budget=5600)
@@ -113,15 +130,53 @@ def main():
             own = request("/api/collection")
             assert own[0]["artist"] == "Test, Band" and own[0]["purchaseMonth"] == "2024-12"
             assert own[1]["purchaseMonth"] == "", "Discogs date added is not purchase date"
+            cover = "/api/collection/" + quote(own[0]["key"], safe="") + "/cover"
+            request(cover, expected=404)
+            request(cover, "POST", b"<svg xmlns='http://www.w3.org/2000/svg'/>", expected=400)
+            request(cover, "POST", png(), expected=403, extra={"Origin": "https://example.org"})
+            request("/api/collection/missing/cover", "POST", png(), expected=404)
+            request(cover, "POST", png() + b"0" * (5 * 1024 * 1024), expected=400)
+            oversized_dimensions = png()[:16] + struct.pack(">I", 6001) + png()[20:]
+            request(cover, "POST", oversized_dimensions, expected=400)
+            request(cover, "POST", png(), expected=204)
+            assert request("/api/collection/cover-preferences") == {"autoAfterImport": False}
+            request("/api/collection/cover-preferences", "PUT", {"autoAfterImport": True}, expected=403,
+                    extra={"Origin": "https://example.org"})
+            request("/api/collection/cover-preferences", "PUT", {}, expected=400)
+            assert request("/api/collection/cover-preferences", "PUT", {"autoAfterImport": True}) == {"autoAfterImport": True}
+            assert request("/api/collection")[0]["hasCover"]
+            assert request(cover + "/resolve", "POST") == {"status": "cached"}
+            request("/api/collection/missing/cover/resolve", "POST", expected=404)
+            request(cover + "/resolve", "POST", expected=403, extra={"Origin": "https://example.org"})
+            assert request(cover) == png()
+            with urlopen(BASE + cover, timeout=3) as image:
+                assert image.headers.get_content_type() == "image/png"
+                assert image.headers.get("X-Content-Type-Options") == "nosniff"
+                assert image.headers.get("Cache-Control") == "no-store"
+            assert len(list((Path(directory) / "covers").glob("*.cover"))) == 1
+            changed_cover = png(211, 131, 79)
+            request(cover, "POST", changed_cover, expected=204)
+            assert request(cover) == changed_cover
             month_edit = header + '\nAA-001,"Test, Band","Signal, Side A",Example,"Vinyl, LP",5,1998,90001,Test,2025-03-16,2025-01'
             result = request("/api/collection/import", "POST", {"csv": month_edit})
             assert result["updated"] == 1
             invalid = month_edit.replace("2025-01", "2025-19")
             request("/api/collection/import", "POST", {"csv": invalid}, expected=400)
             assert request("/api/collection")[0]["purchaseMonth"] == "2025-01"
+            assert request(cover) == changed_cover, "Import never clears a saved cover"
+            request(cover, "DELETE", expected=204)
+            request(cover, expected=404)
+            assert request("/api/collection")[0]["purchaseMonth"] == "2025-01"
+            request(cover, "POST", png(), expected=204)
             request("/api/collection", "DELETE", expected=204)
+            assert not list((Path(directory) / "covers").glob("*.cover"))
             assert request("/api/collection") == []
             assert request("/api/records") == snapshot
+        finally:
+            stop(process)
+        process = start(directory, log)
+        try:
+            assert request("/api/collection/cover-preferences") == {"autoAfterImport": True}
         finally:
             stop(process)
     print("Crate Index HTTP smoke test passed.")

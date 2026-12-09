@@ -6,3 +6,8 @@ crate.json.*.tmp
 __pycache__/
 collection.json
 collection.json.*.tmp
+/covers/
+**/bin/
+**/obj/
+/cover-preferences.json
+/cover-preferences.json.*.tmp

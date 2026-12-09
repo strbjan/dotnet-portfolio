@@ -1,5 +1,6 @@
 const $ = id => document.getElementById(id);
-let library = [], loaded = false, busy = false;
+let library = [], loaded = false, busy = false, editingCover, coverRevision = 0, searchingCovers = null;
+let autoAfterImport = false, preferencesReady = false, savingPreference = false;
 const monthLabel = new Intl.DateTimeFormat("de-AT", {year:"numeric", month:"long", timeZone:"UTC"});
 
 function element(tag, classes, content) {
@@ -9,10 +10,10 @@ function element(tag, classes, content) {
   return node;
 }
 
-async function request(path = "", method = "GET", data = null) {
+async function request(path = "", method = "GET", data = null, signal = undefined) {
   const headers = {"X-Crate-Index":"1"};
   if (data) headers["Content-Type"] = "application/json";
-  const response = await fetch("/api/collection" + path, { method, headers, body:data ? JSON.stringify(data) : null });
+  const response = await fetch("/api/collection" + path, { method, headers, signal, body:data ? JSON.stringify(data) : null });
   const result = response.headers.get("content-type")?.includes("json") ? await response.json() : null;
   if (!response.ok) throw new Error(result?.message ?? `Aktion fehlgeschlagen (HTTP ${response.status}).`);
   return result;
@@ -29,6 +30,7 @@ function render() {
   $("collection-count").textContent = `${library.length} ${library.length === 1 ? "Platte" : "Platten"}`;
   $("collection-month-count").textContent = `${dated.length} mit Kaufmonat`;
   $("clear-collection").hidden = library.length === 0;
+  setButtons(busy);
   const query = $("collection-search").value.toLocaleLowerCase("de-AT").trim().split(/\s+/).filter(Boolean);
   const groups = new Map();
   for (const row of library) {
@@ -45,10 +47,14 @@ function render() {
     header.append(element("h3", "", name), element("span", "mono", String(rows.length)));
     section.append(header, ...rows.map(row => {
       const record = element("article", "library-record", "");
-      const title = element("div", "", "");
+      const title = element("div", "library-titles", "");
       title.append(element("strong", "", row.title), element("p", "", row.artist));
       const parts = [row.label, row.catalog, row.released === "0" ? "" : row.released, row.format].filter(Boolean);
-      record.append(title, element("p", "", parts.join(" · ")));
+      const edit = element("button", "action compact cover-action", row.hasCover ? "Cover ändern" : "+ Cover");
+      edit.type = "button";
+      edit.setAttribute("aria-label", `Cover für ${row.title} verwalten`);
+      edit.addEventListener("click", () => openCover(row));
+      record.append(thumbnail(row), title, element("p", "library-edition", parts.join(" · ")), edit);
       return record;
     }));
     return section;
@@ -77,14 +83,14 @@ async function select(collection) {
 async function mutate(action) {
   if (busy) return;
   busy = true;
-  $("collection-import").disabled = $("clear-collection").disabled = true;
+  setButtons(true);
   status("");
   try {
     await action();
   } catch (error) { status(error.message, true); }
   finally {
     busy = false;
-    $("collection-import").disabled = $("clear-collection").disabled = false;
+    setButtons(false);
   }
 }
 
@@ -93,6 +99,7 @@ $("show-collection").addEventListener("click", () => select(true));
 $("collection-search").addEventListener("input", render);
 $("collection-form").addEventListener("submit", event => {
   event.preventDefault();
+  let startAfterImport = false;
   mutate(async () => {
     const file = $("collection-file").files[0];
     if (!file) throw new Error("Wähle zuerst eine CSV-Datei aus.");
@@ -101,9 +108,12 @@ $("collection-form").addEventListener("submit", event => {
     const message = `Import: ${result.added} neu, ${result.updated} aktualisiert, ${result.unchanged} unverändert.` +
       (result.duplicates ? ` Mehrfache Pressungen in dieser CSV: ${result.duplicates}.` : "");
     $("collection-form").reset();
-    try { await load(); status(message); }
-    catch { status(message + " Ansicht konnte nicht aktualisiert werden. Bitte neu laden.", true); }
-  });
+    try {
+      await load();
+      status(message);
+      startAfterImport = autoAfterImport;
+    } catch { status(message + " Ansicht konnte nicht aktualisiert werden. Bitte neu laden.", true); }
+  }).then(() => { if (startAfterImport) findCovers(); });
 });
 $("clear-collection").addEventListener("click", () => {
   if (!confirm("Alle importierten Platten aus der lokalen Sammlung entfernen? Dein Wunschregal bleibt erhalten.")) return;
@@ -113,3 +123,169 @@ $("clear-collection").addEventListener("click", () => {
     status("Sammlung geleert. Dein Wunschregal ist unverändert.");
   });
 });
+
+const coverPath = row => "/" + encodeURIComponent(row.key) + "/cover";
+
+function thumbnail(row, large = false) {
+  const box = element("div", large ? "collection-art large" : "collection-art", "");
+  // Decorative: the album title is always displayed as text next to the cover.
+  box.setAttribute("aria-hidden", "true");
+  if (row.hasCover) {
+    const image = element("img", "", "");
+    image.src = "/api/collection" + coverPath(row) + "?v=" + coverRevision;
+    image.alt = "";
+    image.loading = large ? "eager" : "lazy";
+    image.addEventListener("error", () => image.remove(), {once:true});
+    box.append(image);
+  }
+  return box;
+}
+
+function openCover(row) {
+  editingCover = row;
+  $("cover-form").reset();
+  $("cover-error").hidden = true;
+  $("remove-cover").hidden = !row.hasCover;
+  const summary = element("div", "", "");
+  summary.append(element("strong", "", row.title), element("p", "", row.artist));
+  if (/^[1-9][0-9]*$/.test(row.releaseId)) {
+    const release = element("a", "cover-discogs", "Auf Discogs öffnen ↗");
+    release.href = "https://www.discogs.com/release/" + row.releaseId;
+    release.target = "_blank";
+    release.rel = "noopener noreferrer";
+    summary.append(release);
+  }
+  $("cover-preview").replaceChildren(thumbnail(row, true), summary);
+  $("cover-modal").showModal();
+}
+
+function setButtons(disabled) {
+  for (const id of ["save-cover", "remove-cover"]) $(id).disabled = disabled;
+  for (const id of ["collection-import", "clear-collection"])
+    $(id).disabled = disabled || !!searchingCovers || savingPreference;
+  $("auto-covers-on-import").disabled = disabled || !!searchingCovers || !preferencesReady || savingPreference;
+  $("find-covers").disabled = disabled || !!searchingCovers || !library.some(row => !row.hasCover);
+  $("stop-covers").hidden = !searchingCovers;
+}
+
+async function changeCover(action, success) {
+  if (busy) return;
+  busy = true;
+  setButtons(true);
+  $("cover-error").hidden = true;
+  try {
+    await action();
+    coverRevision++;
+    $("cover-modal").close();
+    try { await load(); status(success); }
+    catch { status(success + " Ansicht konnte nicht aktualisiert werden. Bitte neu laden.", true); }
+  } catch (error) {
+    $("cover-error").textContent = error.message;
+    $("cover-error").hidden = false;
+  } finally {
+    busy = false;
+    setButtons(false);
+  }
+}
+
+$("cover-close").addEventListener("click", () => { if (!busy) $("cover-modal").close(); });
+$("cover-modal").addEventListener("cancel", event => { if (busy) event.preventDefault(); });
+$("cover-form").addEventListener("submit", event => {
+  event.preventDefault();
+  const row = editingCover;
+  changeCover(async () => {
+    const file = $("cover-file").files[0];
+    if (!file) throw new Error("Wähle zuerst eine Coverdatei aus.");
+    if (file.size > 5 * 1024 * 1024) throw new Error("Das Cover darf höchstens 5 MiB groß sein.");
+    const response = await fetch("/api/collection" + coverPath(row), {
+      method:"POST", headers:{"X-Crate-Index":"1","Content-Type":"application/octet-stream"}, body:file
+    });
+    if (!response.ok) {
+      const problem = response.headers.get("content-type")?.includes("json") ? await response.json() : null;
+      throw new Error(problem?.message ?? `Cover konnte nicht gespeichert werden (HTTP ${response.status}).`);
+    }
+  }, "Cover lokal gespeichert.");
+});
+
+$("remove-cover").addEventListener("click", () => {
+  const row = editingCover;
+  if (!confirm(`Cover von „${row.title}“ entfernen? Die Platte bleibt in der Sammlung.`)) return;
+  changeCover(() => request(coverPath(row), "DELETE"), "Cover entfernt.");
+});
+
+async function loadCoverPreference() {
+  try {
+    const preference = await request("/cover-preferences");
+    autoAfterImport = preference.autoAfterImport === true;
+    $("auto-covers-on-import").checked = autoAfterImport;
+    preferencesReady = true;
+  } catch {
+    // Degrade to explicit lookup only if private settings cannot be read.
+    autoAfterImport = false;
+  } finally { setButtons(busy); }
+}
+
+$("auto-covers-on-import").addEventListener("change", async event => {
+  if (!preferencesReady || savingPreference) return;
+  savingPreference = true;
+  setButtons(busy);
+  try {
+    const preference = await request("/cover-preferences", "PUT", {autoAfterImport:event.target.checked});
+    autoAfterImport = preference.autoAfterImport === true;
+  } catch { status("Automatische Suche nach dem Import konnte nicht gespeichert werden.", true); }
+  finally {
+    $("auto-covers-on-import").checked = autoAfterImport;
+    savingPreference = false;
+    setButtons(busy);
+  }
+});
+loadCoverPreference();
+$("find-covers").addEventListener("click", findCovers);
+$("stop-covers").addEventListener("click", () => searchingCovers?.abort());
+
+async function findCovers() {
+  if (busy || searchingCovers) return;
+  const missing = library.filter(row => !row.hasCover);
+  if (!missing.length) return;
+  const search = new AbortController();
+  searchingCovers = search;
+  setButtons(false);
+  $("auto-progress").hidden = false;
+  const meter = $("cover-meter");
+  const message = $("auto-cover-status");
+  meter.max = missing.length;
+  meter.value = 0;
+  let found = 0, skipped = 0, failed = 0, complete = 0, consecutiveErrors = 0;
+  function summary() {
+    return `${complete} / ${missing.length} geprüft · ${found} gefunden · ${skipped} ohne eindeutiges Cover` +
+      (failed ? ` · ${failed} vorübergehend nicht verfügbar` : "");
+  }
+  message.textContent = summary();
+  try {
+    for (const row of missing) {
+      if (search.signal.aborted) break;
+      try {
+        const {status} = await request(coverPath(row) + "/resolve", "POST", null, search.signal);
+        if (status === "found") { found++; consecutiveErrors = 0; }
+        else if (status === "cached") { consecutiveErrors = 0; }
+        else if (["unmatched", "ambiguous", "unavailable"].includes(status)) { skipped++; consecutiveErrors = 0; }
+        else { failed++; consecutiveErrors++; }
+      } catch {
+        if (search.signal.aborted) break;
+        failed++;
+        consecutiveErrors++;
+      }
+      meter.value = ++complete;
+      message.textContent = summary();
+      if (consecutiveErrors >= 3) break;
+    }
+  } finally {
+    let end = search.signal.aborted ? " · Suche gestoppt." :
+      complete < missing.length ? " · Suche wegen vorübergehender Fehler pausiert." : " · Fertig.";
+    coverRevision++;
+    try { await load(); } catch { end += " Ansicht konnte nicht aktualisiert werden."; }
+    searchingCovers = null;
+    setButtons(busy);
+    message.textContent = summary() + end;
+  }
+}

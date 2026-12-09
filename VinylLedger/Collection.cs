@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.VisualBasic.FileIO;
 
 static class CollectionApi
@@ -9,7 +10,10 @@ static class CollectionApi
     internal static void MapCollection(this WebApplication app, string directory)
     {
         var store = new CollectionStore(directory);
-        app.MapGet("/api/collection", () => store.List());
+        var covers = new CollectionCovers(directory, store);
+        covers.Map(app);
+        AutoCovers.Map(app, store, covers, directory);
+        app.MapGet("/api/collection", () => store.List().Select(row => row with { HasCover = covers.Exists(row.Key) }));
         app.MapPost("/api/collection/import", (ImportInput input) =>
         {
             if (string.IsNullOrWhiteSpace(input.Csv))
@@ -22,6 +26,7 @@ static class CollectionApi
         app.MapDelete("/api/collection", () =>
         {
             store.Clear();
+            covers.Clear();
             return Results.NoContent();
         });
     }
@@ -29,7 +34,11 @@ static class CollectionApi
 
 record ImportInput(string? Csv);
 record CollectionEntry(string Key, string ReleaseId, string Artist, string Title, string Label,
-    string Format, string Catalog, string Released, string Folder, string PurchaseMonth);
+    string Format, string Catalog, string Released, string Folder, string PurchaseMonth)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HasCover { get; init; }
+}
 record ImportResult(int Added, int Updated, int Unchanged, int Duplicates, int Total);
 
 static class DiscogsCsv
@@ -174,6 +183,10 @@ sealed class CollectionStore
             return new(added, updated, unchanged, duplicates, rows.Count);
         }
     }
+
+    public bool Contains(string key) { lock (gate) return rows.ContainsKey(key); }
+
+    public CollectionEntry? Get(string key) { lock (gate) return rows.GetValueOrDefault(key); }
 
     public void Clear() { lock (gate) Save([]); }
 

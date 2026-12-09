@@ -3,7 +3,7 @@ import os
 import tempfile
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
-from smoke import BASE, start, stop
+from smoke import BASE, png, request, start, stop
 
 
 def main():
@@ -81,12 +81,78 @@ def main():
                 expect(page.get_by_text("Februar 2025")).to_be_visible()
                 page.locator("#collection-search").fill("single")
                 expect(page.locator(".library-record")).to_have_count(1)
+                page.get_by_role("button", name="Cover für Demo Single verwalten").click()
+                expect(page.get_by_role("link", name="Auf Discogs öffnen")).to_have_attribute("href", "https://www.discogs.com/release/98701")
+                page.locator("#cover-file").set_input_files({
+                    "name":"demo.png", "mimeType":"image/png", "buffer":png()
+                })
+                page.get_by_role("button", name="Cover speichern").click()
+                expect(page.get_by_text("Cover lokal gespeichert.")).to_be_visible()
+                thumb = page.locator(".library-record .collection-art img")
+                expect(thumb).to_be_visible()
+                thumb.scroll_into_view_if_needed()
+                expect(thumb).to_have_js_property("naturalWidth", 1)
+                original_src = thumb.get_attribute("src")
+                page.get_by_role("button", name="Cover für Demo Single verwalten").click()
+                page.locator("#cover-file").set_input_files({
+                    "name":"replacement.png", "mimeType":"image/png", "buffer":png(210, 145, 90)
+                })
+                page.get_by_role("button", name="Cover speichern").click()
+                expect(thumb).not_to_have_attribute("src", original_src)
+                expect(thumb).to_have_js_property("naturalWidth", 1)
+                page.reload()
+                page.get_by_role("button", name="Sammlung", exact=True).click()
+                page.locator("#collection-search").fill("single")
+                expect(thumb).to_have_count(1)
+                page.get_by_role("button", name="Cover für Demo Single verwalten").click()
+                page.once("dialog", lambda confirm: confirm.accept())
+                page.get_by_role("button", name="Cover entfernen").click()
+                expect(thumb).to_have_count(0)
+                expect(page.get_by_text("Februar 2025")).to_be_visible()
+                queried = []
+
+                def mock_cover(route):
+                    assert route.request.method == "POST"
+                    assert not route.request.post_data
+                    path = route.request.url.removeprefix(BASE).removesuffix("/resolve")
+                    queried.append(path)
+                    if any(f"A{release}/cover" in path for release in (98701, 98703)):
+                        request(path, "POST", png(), expected=204)
+                        route.fulfill(json={"status":"found"})
+                    else:
+                        route.fulfill(json={"status":"unmatched"})
+
+                page.route("**/api/collection/*/cover/resolve", mock_cover)
+                assert not queried
+                page.get_by_role("button", name="Cover automatisch finden").click()
+                expect(page.locator("#auto-cover-status")).to_contain_text("2 / 2 geprüft · 1 gefunden")
+                expect(thumb).to_have_count(1)
+                assert len(queried) == 2
+
+                # Opt-in is explicit and applies on next imports. Existing images are skipped.
+                page.get_by_role("checkbox", name="Nach Import automatisch suchen").check()
+                page.locator("#collection-file").set_input_files({
+                    "name":"demo-new.csv", "mimeType":"text/csv", "buffer":
+                        b"Catalog#,Artist,Title,release_id,Date Added,Purchase Month\nTEST-003,Arc,Another demo,98703,,"
+                })
+                page.get_by_role("button", name="Lokal importieren").click()
+                expect(page.locator("#stop-covers")).to_be_hidden()
+                expect(page.locator("#collection-message")).to_contain_text("Import: 1 neu")
+                page.wait_for_function("() => document.querySelector('#find-covers')?.disabled === false")
+                expect(page.locator("#auto-cover-status")).to_contain_text("2 / 2 geprüft · 1 gefunden")
+                assert sum("98701" in path for path in queried) == 1
+                assert sum("98703" in path for path in queried) == 1
+                total_queries = len(queried)
+                page.reload()
+                page.get_by_role("button", name="Sammlung", exact=True).click()
+                expect(page.get_by_role("checkbox", name="Nach Import automatisch suchen")).to_be_checked()
+                assert len(queried) == total_queries, "Reopening alone triggered an external lookup"
                 assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
                 assert not errors, errors
                 browser.close()
         finally:
             stop(process)
-    print("Crate Index Chromium flow passed (demo, filter, search, price preview, CRUD, reload, mobile width).")
+    print("Crate Index Chromium flow passed (demo, filter, search, price preview, CRUD, reload, cover replacement, automatic-cover opt-in, mobile width).")
 
 
 if __name__ == "__main__":
