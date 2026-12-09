@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <title>ApplyDesk · Bewerbungsboard</title>
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="mast"><div class="wrap mast-inner">
+    <div class="brand"><img src="/mark.svg" width="36" height="36" alt=""> ApplyDesk</div>
+    <div class="local"><span></span> Lokal auf diesem Gerät</div>
+    <a class="button secondary" href="/api/export.csv">↓ CSV exportieren</a>
+  </div></header>
+  <main class="wrap">
+    <section class="intro">
+      <div>
+        <div class="eyebrow">01 / MEIN ARBEITSBEREICH</div>
+        <h1>Bewerbungsboard<span>.</span></h1>
+        <p>Stellen sammeln, Bewerbungen verfolgen, rechtzeitig nachfassen.</p>
+      </div>
+      <button id="new" class="button primary" type="button">＋ Stelle hinzufügen</button>
+    </section>
+    <section id="metrics" class="metrics" aria-label="Bewerbungsstatistik"></section>
+    <section class="panel" aria-labelledby="pipeline">
+      <div class="panel-head">
+        <div><div class="eyebrow">02 / PIPELINE</div><h2 id="pipeline">Alle Stellen</h2></div>
+        <div class="filters">
+          <label class="sr-only" for="search">Stellen durchsuchen</label>
+          <input id="search" type="search" placeholder="Firma, Position, Ort …">
+          <label class="filter"><input id="due" type="checkbox"> Fällig / überfällig</label>
+        </div>
+      </div>
+      <p class="notice" id="notice" role="status" hidden></p>
+      <div id="empty" class="empty" hidden>
+        <h3>Dein Board ist leer.</h3>
+        <p>Leg deine erste Stelle an oder teste den Ablauf mit fiktiven Bewerbungen.</p>
+        <button id="demo" class="button secondary" type="button">Beispieldaten laden</button>
+      </div>
+      <div id="board" class="board"></div>
+    </section>
+  </main>
+  <footer class="wrap">ApplyDesk <span>·</span> Lokales Portfolio-Projekt <span>·</span> Keine Cloud, kein Konto</footer>
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="form">
+      <div class="dialog-head">
+        <div><div class="eyebrow">STELLENDETAILS</div><h2 id="editor-title">Stelle hinzufügen</h2></div>
+        <button class="button secondary" id="close" type="button" aria-label="Schließen">×</button>
+      </div>
+      <div class="fields">
+        <label>Firma <input name="company" required maxlength="120"></label>
+        <label>Position <input name="title" required maxlength="120"></label>
+        <label>Ort / Arbeitsmodell <input name="location" maxlength="120"></label>
+        <label><span id="status-label">Status</span> <select name="status" aria-labelledby="status-label" required></select></label>
+        <label>Jahresbrutto in € <input name="salary" type="number" min="0" max="10000000"></label>
+        <label>Wiedervorlage <input name="followUp" type="date"></label>
+        <label class="full">Link zum Inserat <input name="url" type="url" maxlength="2048" placeholder="https://…"></label>
+        <label class="full">Notizen <textarea name="notes" rows="3" maxlength="4000"></textarea></label>
+      </div>
+      <section id="timeline" class="timeline" aria-label="Statusverlauf" hidden>
+        <h3>Statusverlauf</h3><ol id="history"></ol>
+      </section>
+      <p id="error" class="notice error" role="alert" hidden></p>
+      <div class="actions">
+        <button id="remove" class="button danger" type="button" hidden>Stelle löschen</button>
+        <button id="save" class="button primary" type="submit">Speichern</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

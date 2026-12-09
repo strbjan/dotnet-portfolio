@@ -6,3 +6,6 @@
 *.suo
 .DS_Store
 Thumbs.db
+**/board.json
+**/board.json.*.tmp
+**/applydesk-export.csv
