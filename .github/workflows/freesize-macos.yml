@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: freesize-macos-release
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   package:
@@ -39,7 +39,8 @@ jobs:
           chmod +x "$app/Contents/MacOS/FreeSize"
           codesign --force --sign - "$app"
           codesign --verify --strict "$app"
-          lipo "$app/Contents/MacOS/FreeSize" -verify_arch arm64 x86_64
+          archs="$(lipo -archs "$app/Contents/MacOS/FreeSize")"
+          [[ " $archs " == *" arm64 "* && " $archs " == *" x86_64 "* ]]
           mkdir "$build/image"
           ditto "$app" "$build/image/FreeSize.app"
           ln -s /Applications "$build/image/Applications"
