@@ -17,6 +17,40 @@ final class MixerModel: ObservableObject {
     @Published private(set) var routeNotice: String?
     var draggingVolume = false
     private var route: LiveAppRoute?
+    private var refreshTimer: Timer?
+    private var terminationObserver: NSObjectProtocol?
+    private var tick = 0
+
+    init() {
+        let timer = Timer(timeInterval: 0.4, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.backgroundTick() }
+        }
+        // Keep the route watchdog alive independently of the menu-bar popup.
+        RunLoop.main.add(timer, forMode: .common)
+        refreshTimer = timer
+        terminationObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.stopRoute() }
+        }
+        refresh()
+    }
+
+    deinit {
+        refreshTimer?.invalidate()
+        if let terminationObserver { NotificationCenter.default.removeObserver(terminationObserver) }
+    }
+
+    private func backgroundTick() {
+        if tick == 0 { refresh() }
+        watchRoute()
+        tick = (tick + 1) % 5
+    }
+
+    func quit() {
+        stopRoute()
+        NSApplication.shared.terminate(nil)
+    }
 
     func refresh() {
         var errors: [String] = []
@@ -56,6 +90,7 @@ final class MixerModel: ObservableObject {
     }
 
     func startRoute(for app: AudioApplication) {
+        proposedRoute = nil
         guard route == nil, let output = CoreAudioState.defaultOutput else { return }
         guard CoreAudioState.get(app.id, CoreAudioState.property(kAudioProcessPropertyPID), initial: pid_t(0)) == app.pid else {
             routeNotice = "That app is no longer available."
@@ -108,41 +143,50 @@ final class MixerModel: ObservableObject {
 }
 
 struct MixerView: View {
-    @StateObject private var model = MixerModel()
+    @ObservedObject var model: MixerModel
 
     var body: some View {
         VStack(spacing: 0) {
             header
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    deviceSection
-                    activitySection
-                    routeSection
+            ScrollViewReader { reader in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 15) {
+                        deviceSection
+                        if model.proposedRoute != nil || model.routedApp != nil || model.routeNotice != nil {
+                            routeSection.id("route-controls")
+                            activitySection
+                        } else {
+                            activitySection
+                            routeSection.id("route-controls")
+                        }
+                    }
+                    .padding(16)
                 }
-                .padding(.horizontal, 28)
-                .padding(.vertical, 22)
+                .onChange(of: model.proposedRoute?.id) { _, selected in
+                    guard selected != nil else { return }
+                    DispatchQueue.main.async {
+                        withAnimation { reader.scrollTo("route-controls", anchor: .top) }
+                    }
+                }
             }
+            Divider()
+            HStack {
+                Spacer()
+                Button("Quit Audio Mixer") { model.quit() }
+                    .buttonStyle(.glass)
+                    .controlSize(.small)
+                    .keyboardShortcut("q", modifiers: .command)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 9)
         }
-        .frame(minWidth: 480, idealWidth: 550, minHeight: 420, idealHeight: 490)
+        .frame(width: 385, height: 465)
         .background(.background)
-        .task {
-            var tick = 0
-            while !Task.isCancelled {
-                if tick % 5 == 0 { model.refresh() }
-                model.watchRoute()
-                tick += 1
-                try? await Task.sleep(for: .milliseconds(400))
-            }
-        }
-        .onDisappear { model.stopRoute() }
-        .alert("Start experimental app volume?", isPresented: Binding(
-            get: { model.proposedRoute != nil },
-            set: { if !$0 { model.proposedRoute = nil } }
-        ), presenting: model.proposedRoute) { app in
-            Button("Start live route") { model.startRoute(for: app) }
-            Button("Cancel", role: .cancel) {}
-        } message: { app in
-            Text("Route \(app.name) through the current output to control its volume. macOS may ask to allow system audio capture. Audio remains in memory and is only sent to the output device; nothing is recorded. Keep the app playing while the route starts.")
+        .onAppear { model.refresh() }
+        .onDisappear {
+            // Discard confirmation only. An already authorized route stays active.
+            model.proposedRoute = nil
+            model.draggingVolume = false
         }
     }
 
@@ -170,8 +214,8 @@ struct MixerView: View {
             .help("Refresh playback and device state")
             .keyboardShortcut("r", modifiers: .command)
         }
-        .padding(.horizontal, 28)
-        .padding(.vertical, 20)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 13)
         .background(.bar)
     }
 
@@ -228,7 +272,7 @@ struct MixerView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(18)
+        .padding(13)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
     }
@@ -289,6 +333,17 @@ struct MixerView: View {
                     Label("Waiting for audio from this app…", systemImage: "hourglass")
                         .foregroundStyle(.secondary)
                 }
+            } else if let app = model.proposedRoute {
+                Text("Temporarily route \(app.name) through the current output. macOS may ask for system-audio permission. No audio is saved.")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    Button("Start live route") { model.startRoute(for: app) }
+                        .buttonStyle(.glassProminent)
+                    Button("Cancel") { model.proposedRoute = nil }
+                        .buttonStyle(.glass)
+                }
+                .controlSize(.small)
             } else {
                 Text("Choose Mix app beside a playing app. One app at a time; stereo devices only.")
                     .foregroundStyle(.secondary)
@@ -298,16 +353,21 @@ struct MixerView: View {
             }
         }
         .font(.subheadline)
-        .padding(18)
+        .padding(13)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
     }
 }
 
 struct MixerApp: App {
+    @StateObject private var model = MixerModel()
+
     var body: some Scene {
-        WindowGroup("Audio Mixer") { MixerView() }
-            .windowResizability(.contentMinSize)
-            .defaultSize(width: 550, height: 490)
+        MenuBarExtra {
+            MixerView(model: model)
+        } label: {
+            Label("Audio Mixer", systemImage: model.routedApp == nil ? "speaker.wave.2" : "slider.horizontal.3")
+        }
+        .menuBarExtraStyle(.window)
     }
 }

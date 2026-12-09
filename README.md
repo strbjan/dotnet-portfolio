@@ -11,7 +11,7 @@ Small, runnable projects in **C# / ASP.NET Core** and **SwiftUI**. The screensho
 | **ApplyDesk** | Track applications through five states, inspect transitions and export a spreadsheet-safe CSV. | [Screenshot](ApplyDesk/docs/dashboard.png) · [Code](ApplyDesk/) · [Tests](ApplyDesk/tests/) |
 | **FreeSize for macOS** | Native, read-only disk scan with cancellable background work, folder sizes and a largest-files view. | [Code](FreeSizeMac/) · [Scan fixtures](FreeSizeMac/tests/) · [Download for macOS](https://github.com/strbjan/dotnet-portfolio/raw/refs/heads/main/FreeSizeMac/downloads/FreeSize-macOS.dmg) |
 | **Windows Audio Manager** | WinForms playback-device listing and endpoint volume and mute through NAudio. | [Code and Windows test instructions](WindowsAudioManager/) |
-| **Mac Audio Mixer (preview)** | Native SwiftUI device controls with an opt-in experimental route for one audio app. | [Source, test procedure and limitations](MacAudioMixer/) |
+| **Mac Audio Mixer (preview)** | Native macOS menu-bar mixer with device controls and an opt-in experimental route for one audio app. | [Source, test procedure and limitations](MacAudioMixer/) |
 
 ## What a 60-second walkthrough looks like
 
