@@ -42,3 +42,46 @@ python3 tests/smoke.py
 The smoke test uses only Python's standard library. It launches the app with temporary storage and tests validation, create/update/delete, status history, save/restart, demo data, and CSV export.
 
 AI-assisted portfolio demo. No actual application records, personal files, or employer source code are included.
+
+## Optional: privater lokaler Import bestätigter Bewerbungen
+
+ApplyDesk liest **keine E-Mails** und benötigt keine Mail-Zugangsdaten. Ein
+separat eingerichteter, autorisierter Helfer kann bestätigte Bewerbungen als
+reine Metadaten in **`sync-inbox.json`** im jeweiligen ApplyDesk-Datenordner
+ablegen (gleicher Ordner wie `board.json`; `ApplyDesk__DataDir` gilt auch
+für den Import). Die App prüft beim Start und alle 15 Sekunden, solange sie
+läuft, oder direkt über **Import prüfen**. Eine reine Bestätigung ist keine
+Termin-, Absage- oder Angebotsaktualisierung.
+
+```json
+{
+  "version": 1,
+  "events": [{
+    "eventId": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "kind": "application-confirmed",
+    "company": "Fiktive Firma",
+    "title": "IT Support",
+    "location": "Wien",
+    "appliedAt": "2026-03-04T15:22:00+01:00"
+  }]
+}
+```
+
+Der Absender erzeugt eine stabile 64-stellige Hex-ID (etwa SHA-256 über
+eine interne Quell-ID) und ersetzt die Datei atomar aus einer temporären
+Datei im selben Ordner. Unverarbeitete Ereignisse aus der vorigen Datei
+bleiben in der neuen Momentaufnahme; die Quell-ID darf sich beim erneuten
+Abruf nicht ändern. `location` ist optional. Maximal 500 Ereignisse und
+256 KiB pro Datei. Keine Mailtexte, Anhänge, Adressen oder Anmeldedaten.
+Keine privaten Dateien ins Git-Repository legen.
+
+Neue Bestätigungen werden als **Beworben** mit ursprünglichem Zeitpunkt
+im Statusverlauf angelegt. Existierende Firmen-/Positionskombinationen
+werden nach einer Normalisierung nicht verändert. Die lokale
+`sync-receipts.json` hält nur stabile IDs und Importstatus vor, damit
+wiederholte Ereignisse auch nach Neustart oder manuellem Löschen nicht
+neu angelegt werden. Eine ungültige Datei wird vollständig abgelehnt,
+bestehende Einträge bleiben unverändert. Ohne eingerichteten Helfer
+wartet die App auf eine lokale Datei; es gibt keine Cloud-Synchronisation.
+
+Test mit ausschließlich fiktiven Daten: `dotnet build && python3 tests/sync.py`.

@@ -27,18 +27,26 @@ sealed class BoardStore
         {
             var next = new List<Job>(rows);
             if (!update(next)) return false;
-            var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            try
-            {
-                File.WriteAllText(temp, JsonSerializer.Serialize(next, Json));
-                File.Move(temp, path, overwrite: true);
-                rows = next;
-            }
-            finally
-            {
-                if (File.Exists(temp)) File.Delete(temp);
-            }
+            WriteAtomically(path, JsonSerializer.Serialize(next, Json));
+            rows = next;
             return true;
+        }
+    }
+
+    internal static void WriteAtomically(string path, string data)
+    {
+        var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            var options = new FileStreamOptions { Access = FileAccess.Write, Mode = FileMode.CreateNew };
+            if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            using (var stream = new FileStream(temp, options))
+            using (var writer = new StreamWriter(stream)) writer.Write(data);
+            File.Move(temp, path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temp)) File.Delete(temp);
         }
     }
 }

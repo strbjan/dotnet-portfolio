@@ -6,6 +6,9 @@ var builder = WebApplication.CreateBuilder(args);
 var root = builder.Configuration["ApplyDesk:DataDir"] ??
     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ApplyDesk");
 builder.Services.AddSingleton(new BoardStore(root));
+builder.Services.AddSingleton(sp => new InboxSync(root, sp.GetRequiredService<BoardStore>(),
+    sp.GetRequiredService<ILogger<InboxSync>>()));
+builder.Services.AddHostedService(sp => sp.GetRequiredService<InboxSync>());
 var app = builder.Build();
 
 // Local, single-user app. Reject non-local hosts and cross-origin browser writes.
@@ -39,6 +42,8 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 
 app.MapGet("/api/jobs", (BoardStore store) => store.Read());
+app.MapGet("/api/sync/status", (InboxSync inbox) => inbox.Read());
+app.MapPost("/api/sync/check", (InboxSync inbox, CancellationToken token) => inbox.CheckAsync(token));
 app.MapPost("/api/jobs", (JobInput input, BoardStore store) =>
 {
     if (Rules.Validate(input) is { } problem) return Results.ValidationProblem(problem);

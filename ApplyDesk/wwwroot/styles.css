@@ -89,3 +89,8 @@ textarea { resize: vertical }
   .local { display: none }
   .mast-inner { justify-content: space-between }
 }
+
+.import-panel { display:flex; align-items:center; justify-content:space-between; gap:1rem;
+  flex-wrap:wrap; padding:1rem 1.25rem; margin-bottom:1rem; }
+.import-panel h2 { font-size:1.04rem; margin:0 0 .25rem; }
+.import-panel p { margin:0; color:var(--muted, #48535d); font-size:.875rem; }

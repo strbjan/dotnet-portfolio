@@ -169,3 +169,24 @@ $("remove").addEventListener("click", () => {
     mutate(() => api(`/api/jobs/${editing.id}`, "DELETE"), "Stelle gelöscht.", true);
 });
 refresh().catch(error => status("Board konnte nicht geladen werden: " + error.message));
+
+let lastImport;
+async function syncStatus(check = false) {
+  const snapshot = await api(check ? "/api/sync/check" : "/api/sync/status", check ? "POST" : "GET");
+  const checked = snapshot.lastImport ? " Letzte Übernahme: " +
+    timeFormat.format(new Date(snapshot.lastImport)) + "." : "";
+  const duplicates = snapshot.duplicateCount ? " Bereits vorhanden: " + snapshot.duplicateCount + "." : "";
+  $("sync-status").textContent = snapshot.message + duplicates + checked;
+  if (!busy && (check || (snapshot.lastImport && snapshot.lastImport !== lastImport))) await refresh();
+  if (!busy) lastImport = snapshot.lastImport;
+}
+async function showSync(check = false) {
+  if (check) $("sync").disabled = true;
+  try { await syncStatus(check); }
+  catch { $("sync-status").textContent = "Importstatus konnte nicht geladen werden."; }
+  finally { if (check) $("sync").disabled = false; }
+}
+$("sync").addEventListener("click", () => void showSync(true));
+void showSync();
+setInterval(() => { if (!document.hidden && !busy) void showSync(); }, 12000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !busy) void showSync(); });
