@@ -3,6 +3,7 @@
 @using System.Globalization
 @inject HttpClient Http
 @inject IJSRuntime JS
+@implements IDisposable
 <PageTitle>Linienlage Wien · Öffi-Leitstelle</PageTitle>
 
 <div class="shell">
@@ -16,7 +17,7 @@
 </header>
 <section class="intro">
   <div><p class="kicker">WIENER NETZ / LAGEBILD</p><h1>Was fährt. Was sich ändert.</h1><p>Linien im Blick, Meldungen im Kontext. Wähle eine Station oder markiere deinen Weg.</p></div>
-  <div class="clock"><span>DATENSTAND</span><strong>@(demo?"Vorgeführter Vorfall":Time(alerts.FetchedAt))</strong><small>@(demo?"Alle Meldungen und Abfahrten in dieser Ansicht sind Beispiele.":alerts.Note??"Echtzeitmeldungen der Wiener Linien")</small></div>
+  <div class="clock"><span>DATENSTAND</span><strong>@(demo?"Vorgeführter Vorfall":Time(alerts.FetchedAt))</strong><small>@(demo?"Alle Meldungen und Abfahrten in dieser Ansicht sind Beispiele.":alerts.Note??(desktop?"Wiener Linien · Aktualisierung jede Minute":"Echtzeitmeldungen der Wiener Linien"))</small></div>
 </section>
 @if (network is null) { <p class="pending" role="status">@startup</p> }
 else
@@ -32,8 +33,7 @@ else
       <svg class="map" viewBox="@ViewBox" aria-label="Geografischer Ausschnitt mit ausgewählten Linien und Stationen">
         <defs><pattern id="tiles" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" fill="none" stroke="#2c3b38" stroke-width=".65"/></pattern></defs>
         <rect x="0" y="0" width="1000" height="1100" fill="#152420"/><rect x="0" y="0" width="1000" height="1100" fill="url(#tiles)"/>
-        <path d="M190 170 Q245 259 341 297 T488 411 Q556 473 691 585 T905 750" class="river"/>
-        <path d="M233 260 Q310 342 386 408 T503 507 Q546 529 609 568" class="canal"/>
+        <image class="water-layer" href="data/water.svg" x="0" y="0" width="1000" height="1100" aria-hidden="true" />
         @foreach(var r in network.Lines) {
           <polyline points="@Path(r.Points)" stroke="@r.Color" class="track @LineStyle(r.Id)" />
         }
@@ -49,11 +49,10 @@ else
             <text>@mark.Name</text>
           </g>
         }
-        <text class="map-water" x="540" y="465" transform="rotate(38 540 465)">DONAU</text>
       </svg>
       <span class="map-key"><i></i> Station gemeldet</span>
     </div>
-    <div class="map-foot"><span>@network.Lines.Length Linien · @network.Stations.Length Stationen</span><span>GTFS @network.Date · Linienauswahl · Gewässer schematisch</span></div>
+    <div class="map-foot"><span>@network.Lines.Length Linien · @network.Stations.Length Stationen</span><span>GTFS @network.Date · Linienauswahl · <a href="https://www.data.gv.at/datasets/ac4c2ac5-6be4-4471-bbf4-f09228f5db04?locale=de" title="Gewässernetz, Stehende Gewässer und Mehrzweckkarte · Stadt Wien / ViennaGIS · CC BY 4.0">Gewässer: Stadt Wien</a></span></div>
   </section>
   <aside class="right-stack">
     <section class="panel board">
@@ -124,9 +123,10 @@ else
 @code {
     private Network? network;
     private Station? Selected=>network?.Stations.FirstOrDefault(s=>s.Id==selectedId);
-    private record Settings(bool Live);
+    private record Settings(bool Live,bool Desktop);
+    private readonly CancellationTokenSource lifetime=new();
     public sealed record Watch(string Line,int From,int To);
-    private bool liveEnabled,demo=true,busy;
+    private bool liveEnabled,desktop,demo=true,busy;
     private string startup="Lade die Netzkarte …",changeStatus="";
     private Feed<Alert> alerts=new("demo",null,[]);
     private Feed<Departure> departures=new("demo",null,[]);
@@ -149,9 +149,15 @@ else
             if(network is null)throw new InvalidDataException("Leere Netzkarte");
             if(Selected is null)selectedId=network.Stations[0].Id;
             ResetEndpoints();
-            try {liveEnabled=(await Http.GetFromJsonAsync<Settings>("api/config"))?.Live==true;} catch(HttpRequestException){}
+            try
+            {
+                var config=await Http.GetFromJsonAsync<Settings>("api/config");
+                liveEnabled=config?.Live==true;desktop=config?.Desktop==true;
+            }
+            catch(HttpRequestException){}
             demo=!liveEnabled;
             if(demo) LoadDemo(); else await Refresh();
+            if(desktop)_=RefreshPeriodically(lifetime.Token);
             try {watches=await JS.InvokeAsync<Watch[]>("linienlage.read")??[];} catch(JSException){}
         }
         catch(Exception ex) when(ex is HttpRequestException or System.Text.Json.JsonException or InvalidDataException)
@@ -185,6 +191,20 @@ else
         demo=!demo;active=null;lineFilter=null;
         if(demo)LoadDemo();else await Refresh();
     }
+    private async Task RefreshPeriodically(CancellationToken cancel)
+    {
+        using var timer=new PeriodicTimer(TimeSpan.FromMinutes(1));
+        try
+        {
+            while(await timer.WaitForNextTickAsync(cancel))
+                await InvokeAsync(async ()=>{
+                    if(!demo&&!busy){await Refresh();StateHasChanged();}
+                });
+        }
+        catch(OperationCanceledException) when(cancel.IsCancellationRequested){}
+    }
+    public void Dispose(){lifetime.Cancel();lifetime.Dispose();}
+
     private async Task Refresh()
     {
         if(demo||busy)return;

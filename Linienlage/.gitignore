@@ -4,3 +4,6 @@ dist/
 Server/wwwroot/
 Server/data/
 *.db
+
+Desktop/.build/
+Desktop/node_modules/

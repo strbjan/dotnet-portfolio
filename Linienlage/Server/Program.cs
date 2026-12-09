@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Net;
 using System.Text.Json;
 using Linienlage.Core;
@@ -20,6 +22,37 @@ builder.Services.AddHttpClient("wienerlinien",http=>
 });
 builder.Services.AddSingleton<FeedService>();
 var app=builder.Build();
+var desktopToken=Environment.GetEnvironmentVariable("LINIENLAGE_DESKTOP_TOKEN");
+var desktopMode=!string.IsNullOrEmpty(desktopToken);
+if(desktopMode)
+{
+    var expected=Encoding.UTF8.GetBytes(desktopToken!);
+    app.Use(async (context,next)=>
+    {
+        if(context.Connection.RemoteIpAddress is not { } address||!IPAddress.IsLoopback(address))
+        {
+            context.Response.StatusCode=403;
+            return;
+        }
+        var actual=context.Request.Headers["X-Linienlage-Session"].ToString();
+        if(actual.Length!=desktopToken!.Length||!CryptographicOperations.FixedTimeEquals(expected,Encoding.UTF8.GetBytes(actual)))
+        {
+            context.Response.StatusCode=401;
+            return;
+        }
+        await next(context);
+    });
+    app.Lifetime.ApplicationStarted.Register(() =>
+    {
+        // The launcher owns stdin; EOF also shuts down the backend if the window crashes.
+        _=Task.Run(async () =>
+        {
+            try { await Console.In.ReadLineAsync(app.Lifetime.ApplicationStopping); }
+            catch(OperationCanceledException) { }
+            finally { app.Lifetime.StopApplication(); }
+        });
+    });
+}
 await using(var scope=app.Services.CreateAsyncScope())
 {
     await using var db=await scope.ServiceProvider.GetRequiredService<IDbContextFactory<SnapshotDb>>().CreateDbContextAsync();
@@ -37,7 +70,7 @@ app.Use(async (ctx,next)=>
 });
 app.UseDefaultFiles();
 app.UseStaticFiles();
-app.MapGet("/api/config",()=>new {live=true});
+app.MapGet("/api/config",()=>new {live=true,desktop=desktopMode});
 app.MapGet("/api/alerts",(FeedService feeds,CancellationToken cancel)=>
     feeds.FetchAsync("alerts","trafficInfoList?name=stoerunglang&name=stoerungkurz&name=aufzugsinfo",
         WienerLinien.Alerts,cancel));
