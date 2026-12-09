@@ -1,0 +1,5 @@
+2026-03-15T10:42:01.222Z INFO Connection capacity within normal range
+2026-03-15T10:42:10.225Z WARN Active sessions reached 95% of configured capacity
+2026-03-15T10:42:13.409Z WARN New connection requests waiting
+2026-03-15T10:42:18.805Z ERROR Connection queue reached configured maximum
+2026-03-15T10:42:26.117Z INFO Connection queue drained

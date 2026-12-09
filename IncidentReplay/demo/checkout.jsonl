@@ -1,0 +1,6 @@
+{"time":"2026-03-15T11:42:05.001+01:00","severity":"information","msg":"Checkout service ready"}
+{"time":"2026-03-15T11:42:13.309+01:00","severity":"warn","msg":"Database connection acquisition delayed","trace_id":"req-81a"}
+{"time":"2026-03-15T11:42:16.108+01:00","severity":"error","msg":"Connection pool wait expired before transaction began","trace_id":"req-81a"}
+{"time":"2026-03-15T11:42:18.500+01:00","severity":"warn","msg":"Database connection acquisition delayed","trace_id":"req-82c"}
+{"time":"2026-03-15T11:42:21.545+01:00","severity":"error","msg":"Connection pool wait expired before transaction began","trace_id":"req-82c"}
+{"time":"2026-03-15T11:42:30.135+01:00","severity":"info","msg":"Order committed in 52 ms","trace_id":"req-90f"}

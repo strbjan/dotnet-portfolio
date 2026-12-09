@@ -1,0 +1,5 @@
+2026-03-15T10:42:03.550Z INFO Background inventory sync scheduled
+2026-03-15T10:42:08.022Z INFO Import job started trace=sync-220
+2026-03-15T10:42:09.888Z DEBUG Processing inventory batch 001 trace=sync-220
+2026-03-15T10:42:11.891Z WARN Inventory batch exceeded expected duration trace=sync-220
+2026-03-15T10:42:25.008Z INFO Import job ended trace=sync-220

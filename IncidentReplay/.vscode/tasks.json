@@ -1,0 +1,1 @@
+{"version":"2.0.0","tasks":[{"label":"Incident Replay starten","type":"process","command":"dotnet","args":["run"],"problemMatcher":"$msCompile"}]}

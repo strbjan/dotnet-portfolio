@@ -1,0 +1,6 @@
+{"timestamp":"2026-03-15T10:42:00.010Z","level":"info","message":"GET /catalog returned 200 in 44 ms","traceId":"req-71b"}
+{"timestamp":"2026-03-15T10:42:13.104Z","level":"info","message":"POST /checkout forwarded to checkout service","traceId":"req-81a"}
+{"timestamp":"2026-03-15T10:42:16.308Z","level":"error","message":"POST /checkout returned 504 after 3204 ms","traceId":"req-81a"}
+{"timestamp":"2026-03-15T10:42:20.014Z","level":"warning","message":"Checkout latency exceeded the demo threshold","traceId":"req-82c"}
+{"timestamp":"2026-03-15T10:42:21.684Z","level":"error","message":"POST /checkout returned 504 after 3192 ms","traceId":"req-82c"}
+{"timestamp":"2026-03-15T10:42:30.201Z","level":"info","message":"POST /checkout returned 201 in 118 ms","traceId":"req-90f"}

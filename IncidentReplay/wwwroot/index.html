@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Incident Replay</title><link rel="stylesheet" href="/styles.css"><script defer src="/app.js"></script></head>
+<body>
+<header class="top"><div class="brand"><b>IR</b><span>INCIDENT<br>REPLAY</span></div><div class="local"><i></i> Lokal · keine Cloud</div></header>
+<main>
+<section class="hero"><div><p class="kicker">WORKBENCH / LOG-ANALYSE</p><h1>Incident Timeline<span>.</span></h1><p>Mehrere Logs. Eine gemeinsame Zeitachse.</p></div><div class="actions"><button id="demo">Demo laden</button><button class="primary" id="import">+ Log importieren</button></div></section>
+<section class="summary" aria-label="Übersicht"><div><span>EREIGNISSE</span><strong id="total">0</strong></div><div><span>QUELLEN</span><strong id="countSources">0</strong></div><div><span>FEHLER</span><strong id="errors">0</strong></div><div><span>ZEITFENSTER · UTC</span><strong id="window">–</strong></div></section>
+<div id="demo-note" class="brief" hidden><div><b>DEMO · CHECKOUT 504</b><p>Einige Checkouts brechen ab. Vergleiche die Pool-Wartezeiten und Gateway-Fehler unter der Trace-ID <code>req-81a</code>. Der Inventar-Import läuft zeitgleich; das allein belegt keine Ursache.</p></div><button id="demo-trace">Trace ansehen →</button></div>
+<div id="notice" role="status" hidden></div>
+<div class="filters">
+<label for="query">Suche<input id="query" type="search" placeholder="Meldung, Quelle, Trace-ID …"></label>
+<label for="source">Quelle<select id="source"><option value="">Alle Quellen</option></select></label>
+<label for="level">Level<select id="level"><option value="">Alle Level</option><option>ERROR</option><option>WARN</option><option>INFO</option><option>DEBUG</option><option>UNKNOWN</option></select></label>
+<button id="reset">Filter zurücksetzen</button><button id="clear" hidden>Sitzung leeren</button>
+</div>
+<section class="workbench" aria-label="Zeitachse und Details">
+<div class="timeline"><div class="panel-top"><h2>Zeitachse</h2><span id="matches">0 Ereignisse</span></div>
+<div class="scroll"><table><thead><tr><th>Zeit · UTC</th><th>Level</th><th>Quelle</th><th>Meldung</th></tr></thead><tbody id="events"></tbody></table>
+<p class="empty" id="empty">Lade die Demo oder importiere dein erstes Log.</p></div>
+<button id="more" hidden>Weitere Ereignisse anzeigen</button>
+</div>
+<aside aria-labelledby="inspector"><div class="panel-top"><h2 id="inspector">Event Inspector</h2><span>DETAILS</span></div>
+<div id="detail"><p class="empty">Wähle ein Ereignis aus der Zeitachse.</p></div></aside>
+</section>
+<footer>INCIDENT REPLAY <span>·</span> Portfolio-Demo <span>·</span> Logdaten werden nicht gespeichert.</footer>
+</main>
+<dialog id="dialog" aria-labelledby="import-title">
+<form id="form"><header><div><p class="kicker">QUELLE HINZUFÜGEN</p><h2 id="import-title">Log importieren</h2></div><button id="close" type="button" aria-label="Schließen">×</button></header>
+<div class="formline"><label>Name der Quelle<input id="input-name" required maxlength="80" placeholder="z. B. API Gateway"></label>
+<label>Format<select id="format"><option value="auto">Automatisch</option><option value="jsonl">JSON Lines</option><option value="text">ISO-Text</option></select></label></div>
+<label>Textdatei auswählen<input id="file" type="file" accept=".jsonl,.ndjson,.txt,.log,.json,text/plain,application/json"></label>
+<label>Oder Logtext hier einfügen<textarea required id="text" rows="7" maxlength="500000" placeholder="2026-03-15T10:42:13Z WARN Connection delayed trace=req-81a"></textarea></label>
+<p class="hint">ISO-8601 mit Z oder Offset · max. 500.000 Zeichen und 3.000 Events pro Import.</p>
+<p id="form-error" class="error" role="alert" hidden></p>
+<button class="primary" id="submit" type="submit">Zur Zeitachse hinzufügen</button></form></dialog>
+</body></html>

@@ -8,6 +8,7 @@ Standalone AI-assisted portfolio demos built with C# and .NET. The web apps run 
 | [Windows Audio Manager](WindowsAudioManager/) | Lists Windows playback devices and exposes volume and mute controls in a desktop app. | Windows |
 | [ApplyDesk](ApplyDesk/) | Local job application board with status history, follow-ups and CSV export. | macOS, Windows, Linux |
 | [Crate Index](VinylLedger/) | Record wishlist and offer comparison with delivered prices, condition grades, and budgets. | macOS, Windows, Linux |
+| [Incident Replay](IncidentReplay/) | Merge application and system logs into a UTC incident timeline with trace and source filters. | macOS, Windows, Linux |
 
 FreeSize and Windows Audio Manager target .NET 8. The other projects target .NET 10.
 
