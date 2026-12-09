@@ -75,6 +75,14 @@
   <dialog id="modal" aria-labelledby="modal-title">
     <form id="form">
       <header class="modal-head"><div><p class="mono eyebrow">DEIN WUNSCHREGAL</p><h2 id="modal-title"></h2></div><button id="modal-close" class="square" type="button" aria-label="Schließen">×</button></header>
+      <details id="album-picker" class="album-picker" hidden>
+        <summary>Album online suchen</summary>
+        <p>Nur der eingegebene Albumtitel geht an Wikidata. Für verfügbare Vorschauen erhält Cover Art Archive / Internet Archive die öffentliche Album-ID oder die ID einer zugehörigen Ausgabe.</p>
+        <div class="album-search-row"><label class="sr" for="album-search">Online-Albumtitel</label><input id="album-search" type="search" maxlength="90" placeholder="z. B. Modal Soul" autocomplete="off"><button id="submit-album-search" class="action compact" type="button">Alben suchen</button></div>
+        <p id="album-search-status" class="album-search-status" role="status" hidden></p>
+        <ul id="album-results" class="album-results" aria-label="Albumvorschläge" hidden></ul>
+      </details>
+      <p id="selected-album" class="album-selected" hidden></p>
       <div id="fields" class="fields"></div>
       <p class="notice" id="error" role="alert" hidden></p>
       <div class="modal-actions"><button id="remove" class="action danger" type="button" hidden>Löschen</button><button id="save" class="action ink" type="submit">Speichern <span aria-hidden="true">↗</span></button></div>

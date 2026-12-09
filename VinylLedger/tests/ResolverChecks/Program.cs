@@ -22,6 +22,8 @@ await Check("unavailable", artist: "Café Cut", mime: "image/svg+xml");
 await Check("unavailable", artist: "Café Cut", mime: "image/jpeg");
 await Check("unavailable", artist: "Café Cut", missing: true);
 await Check("provider-error", artist: "Café Cut", oversized: true);
+await CheckPicker();
+await CheckVerifiedCoverFallback();
 Console.WriteLine("Cover resolver checks passed (identity, privacy, redirect allowlist, response validation).");
 
 async Task Check(string expected, string artist, string title = "Archive Sessions", string type = "Q208569",
@@ -87,6 +89,72 @@ async Task Check(string expected, string artist, string title = "Archive Session
     if (redirect != PublicUrl) Assert(archiveCalls == 1, "Followed prohibited redirect.");
     Assert(requestCount <= 5, "Unbounded provider requests.");
 }
+
+async Task CheckPicker()
+{
+    var providerHits = 0;
+    using var handler = new FixtureHandler(uri =>
+    {
+        providerHits++;
+        Assert(uri.Host == "www.wikidata.org", "Metadata search must not auto-fetch previews.");
+        var query = Uri.UnescapeDataString(uri.Query);
+        if (query.Contains("wbsearchentities"))
+        {
+            Assert(query.Contains("search=Modal Soul"), "Unexpected album search title.");
+            return Json(new { success = 1, search = new[] { new { id = "Q10" }, new { id = "Q11" }, new { id = "Q13" } } });
+        }
+        if (query.Contains("ids=Q10"))
+            return Json(new { success = 1, entities = new Dictionary<string, object>
+            {
+                ["Q10"] = Album("Q10", "Modal Soul", "Q482994", "Q12", Group),
+                ["Q11"] = Album("Q11", "Modal Soul", "Q134556", "Q14", Alternative),
+                ["Q13"] = Album("Q13", "Modal Soul Sessions", "Q222910", "Q14", null)
+            } });
+        return Json(new { success = 1, entities = new Dictionary<string, object>
+        {
+            ["Q12"] = new { id = "Q12", labels = Named("Nujabes") },
+            ["Q14"] = new { id = "Q14", labels = Named("Fictional Performer") }
+        } });
+    });
+    using var http = new HttpClient(handler);
+    var matches = await new CoverResolver(http).FindAlbums("Modal Soul", CancellationToken.None);
+    Assert(matches.Length == 2 && matches[0].Artist == "Nujabes" && matches[0].Year == 2005,
+        "Expected exact album, credited artist, and verified year first.");
+    Assert(matches[0].Group == Guid.Parse(Group) && matches[1].Group is null && providerHits == 3,
+        "Missing cover group must stay optional; excluded singles must not show.");
+}
+
+async Task CheckVerifiedCoverFallback()
+{
+    var providerHits = new List<string>();
+    using var handler = new FixtureHandler(uri =>
+    {
+        providerHits.Add(uri.AbsolutePath);
+        Assert(uri.Host == "coverartarchive.org", "Fallback changed providers.");
+        if (uri.AbsolutePath.StartsWith("/release-group/", StringComparison.Ordinal))
+            return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+        var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(png) };
+        response.Content.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        return response;
+    });
+    using var http = new HttpClient(handler);
+    var result = await new CoverResolver(http).Preview(Guid.Parse("bd62a5df-6643-3aef-b129-9d4e6e296022"), CancellationToken.None);
+    Assert(result?.SequenceEqual(png) == true, "Verified cover fallback did not recover.");
+    Assert(providerHits.Count == 2 && providerHits[1] == "/release/7bbec021-3923-485c-b322-6fc5fcee452e/front-250",
+        "Fallback must use the exact MusicBrainz-verified alternate release.");
+}
+
+static object Album(string id, string title, string type, string artist, string? group) => new
+{
+    id, labels = Named(title),
+    claims = new Dictionary<string, object>
+    {
+        ["P31"] = new[] { Claim(new { id = type }) },
+        ["P175"] = new[] { Claim(new { id = artist }) },
+        ["P436"] = group is null ? [] : new[] { Claim(group) },
+        ["P577"] = new[] { Claim(new { time = "+2005-11-11T00:00:00Z", precision = 11 }) }
+    }
+};
 
 static object Named(string name) => new { en = new { language = "en", value = name } };
 static object Claim(object value) => new { rank = "normal", mainsnak = new { datavalue = new { value } } };

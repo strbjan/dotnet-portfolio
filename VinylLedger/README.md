@@ -60,3 +60,9 @@ Provider responses are bounded by byte/time limits; redirects are HTTPS and rest
 ```sh
 dotnet run --project tests/ResolverChecks/VinylLedger.ResolverTests.csproj
 ```
+
+### Album picker for the wishlist
+
+Choose **Platte hinzufügen → Album online suchen** and type the album title (for example **Modal Soul**). Suggestions appear after a brief pause once you type three characters; Enter or **Alben suchen** searches immediately. Each suggestion includes the verified album and artist, plus a release year and small cover when public metadata is available. Select a result and enter the budget; you can also enter albums manually without accessing any provider.
+
+Only the text typed in the online title field is sent to Wikidata. Cover Art Archive / Internet Archive receive the public release-group ID or its image path. For a known alternate edition, the public release ID may be used. The app does not search merely because the form is opened. Picked covers are stored separately under `wishlist-covers/`; trying the album picker never changes records or covers in **Sammlung**. As elsewhere, archive art is for a release group, not a guarantee of matching the sleeve of a particular pressing.

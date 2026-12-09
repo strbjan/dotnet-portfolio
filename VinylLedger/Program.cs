@@ -32,30 +32,75 @@ app.Use(async (context, next) =>
 
 app.UseDefaultFiles();
 app.UseStaticFiles();
-app.MapGet("/api/records", () => store.Read());
+var albums = WishlistPicker.Map(app);
+var wishlistArt = new WishlistImages(directory);
+app.MapGet("/api/records", () => store.Read().Select(row => row with { HasAlbumCover = wishlistArt.Exists(row.Id) }));
+app.MapGet("/api/records/{id:guid}/cover", (Guid id) =>
+{
+    if (!store.Read().Any(row => row.Id == id)) return Results.NotFound();
+    var bytes = wishlistArt.Read(id);
+    return bytes is not null && CollectionCovers.TypeOf(bytes) is { } type
+        ? Results.File(bytes, type) : Results.NotFound();
+});
 app.MapPost("/api/demo", () => store.Mutate(rows =>
 {
     if (rows.Count != 0) return (false, Results.Conflict(new { message = "Die Wunschliste ist nicht leer." }));
     rows.AddRange(Demo.Sample());
     return (true, Results.Ok());
 }));
-app.MapPost("/api/records", (RecordInput input) =>
+app.MapPost("/api/records", async (RecordInput input, CancellationToken cancellation) =>
 {
     if (input.Error() is { } error) return Bad(error);
     var row = input.Materialize(Guid.NewGuid(), []);
-    return store.Mutate(rows =>
+    byte[]? image = null;
+    if (input.AlbumPick is { } reference)
     {
-        rows.Add(row);
-        return (true, Results.Created($"/api/records/{row.Id}", row));
-    });
+        if (albums.Find(reference) is not { } hit)
+            return Bad("Die Albumauswahl ist abgelaufen. Bitte suche das Album erneut oder speichere es ohne Online-Auswahl.");
+        if (hit.Album.Title != row.Title || hit.Album.Artist != row.Artist)
+            return Bad("Titel oder Artist wurden seit der Albumauswahl geändert. Wähle das Album erneut oder speichere manuell.");
+        image = await albums.Preview(hit, cancellation);
+        row = row with { AlbumYear = hit.Album.Year, AlbumEntity = hit.Album.Entity };
+    }
+    if (image is not null) wishlistArt.Save(row.Id, image);
+    try
+    {
+        return store.Mutate(rows =>
+        {
+            rows.Add(row);
+            return (true, Results.Created($"/api/records/{row.Id}", row with { HasAlbumCover = image is not null }));
+        });
+    }
+    catch
+    {
+        if (image is not null) wishlistArt.Delete(row.Id);
+        throw;
+    }
 });
 app.MapPut("/api/records/{id:guid}", (Guid id, RecordInput input) =>
 {
     if (input.Error() is { } error) return Bad(error);
-    return EditRecord(id, row => (input.Materialize(row.Id, row.Offers), Results.NoContent()));
+    var discardCover = false;
+    var result = EditRecord(id, row =>
+    {
+        var changed = input.Materialize(row.Id, row.Offers);
+        discardCover = changed.Title != row.Title || changed.Artist != row.Artist;
+        return (discardCover ? changed : changed with { AlbumYear = row.AlbumYear, AlbumEntity = row.AlbumEntity }, Results.NoContent());
+    });
+    if (discardCover) wishlistArt.Delete(id);
+    return result;
 });
-app.MapDelete("/api/records/{id:guid}", (Guid id) => store.Mutate(rows =>
-    rows.RemoveAll(row => row.Id == id) != 0 ? (true, Results.NoContent()) : (false, Results.NotFound())));
+app.MapDelete("/api/records/{id:guid}", (Guid id) =>
+{
+    var removed = false;
+    var result = store.Mutate(rows =>
+    {
+        removed = rows.RemoveAll(row => row.Id == id) != 0;
+        return removed ? (true, Results.NoContent()) : (false, Results.NotFound());
+    });
+    if (removed) wishlistArt.Delete(id);
+    return result;
+});
 app.MapPost("/api/records/{id:guid}/offers", (Guid id, OfferInput input) =>
 {
     if (input.Error() is { } error) return Bad(error);

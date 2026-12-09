@@ -88,6 +88,11 @@ def main():
         try:
             assert b"Crate Index" in request("/")
             assert request("/api/records") == []
+            request("/api/wishlist-albums/search", "POST", {"title": ""}, expected=400)
+            request("/api/wishlist-albums/search", "POST", {"title": "Modal Soul"}, expected=403,
+                    extra={"Origin": "https://example.org"})
+            request("/api/wishlist-albums/00000000-0000-0000-0000-000000000001/cover", expected=404)
+            request("/api/records", "POST", {**record, "albumPick": "00000000-0000-0000-0000-000000000001"}, expected=400)
             request("/api/demo", "POST", expected=403, extra={"Origin": "https://example.org"})
             request("/api/demo", "POST", expected=403, extra={"X-Crate-Index": "0"})
             request("/api/records", "POST", {**record, "title": ""}, expected=400)

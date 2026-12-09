@@ -6,15 +6,7 @@ sealed class AutoCovers(CollectionStore collection, CollectionCovers covers, Cov
 
     internal static void Map(WebApplication app, CollectionStore collection, CollectionCovers covers, string directory)
     {
-        var client = new HttpClient(new HttpClientHandler
-        {
-            AllowAutoRedirect = false,
-            UseCookies = false,
-            AutomaticDecompression = System.Net.DecompressionMethods.GZip |
-                System.Net.DecompressionMethods.Deflate | System.Net.DecompressionMethods.Brotli
-        }) { Timeout = Timeout.InfiniteTimeSpan };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd(
-            "CrateIndex/1.1 (+https://github.com/strbjan/dotnet-portfolio)");
+        var client = CoverResolver.NewClient();
         app.Lifetime.ApplicationStopped.Register(client.Dispose);
         new CoverPreferencesStore(directory).Map(app);
         var state = new AutoCovers(collection, covers, new(client));

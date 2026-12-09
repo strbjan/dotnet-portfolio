@@ -148,11 +148,49 @@ def main():
                 expect(page.get_by_role("checkbox", name="Nach Import automatisch suchen")).to_be_checked()
                 assert len(queried) == total_queries, "Reopening alone triggered an external lookup"
                 assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
+                page.get_by_role("button", name="Wunschregal", exact=True).click()
+                album_token = "00000000-0000-0000-0000-000000000222"
+                started = []
+                saves = []
+
+                def mock_albums(route):
+                    started.append(route.request.post_data_json)
+                    route.fulfill(json=[{"token":album_token,"title":"Modal Soul","artist":"Nujabes","year":2005,"preview":True}])
+
+                def mock_record_creation(route):
+                    record = route.request.post_data_json
+                    saves.append(record.copy())
+                    record.pop("albumPick")
+                    saved = request("/api/records", "POST", record, expected=201)
+                    route.fulfill(status=201, json=saved)
+
+                page.route("**/api/wishlist-albums/search", mock_albums)
+                page.route("**/api/wishlist-albums/*/cover", lambda route: route.fulfill(content_type="image/png", body=png()))
+                page.route("**/api/records", lambda route: mock_record_creation(route) if route.request.method == "POST" else route.continue_())
+                page.get_by_role("button", name="Platte hinzufügen", exact=False).click()
+                assert not started
+                page.get_by_text("Album online suchen", exact=True).click()
+                assert not started
+                page.get_by_role("searchbox", name="Online-Albumtitel").fill("Modal Soul")
+                option = page.get_by_role("button", name="Modal Soul Nujabes", exact=False)
+                expect(option).to_be_visible()
+                expect(option.locator("img")).to_have_js_property("naturalWidth", 1)
+                option.click()
+                expect(page.locator('[name="title"]')).to_have_value("Modal Soul")
+                expect(page.locator('[name="artist"]')).to_have_value("Nujabes")
+                expect(page.locator('[name="budget"]')).to_have_value("")
+                page.locator('[name="budget"]').fill("56")
+                page.get_by_role("button", name="Speichern").click()
+                expect(page.get_by_role("heading", name="Modal Soul")).to_be_visible()
+                assert started == [{"title":"Modal Soul"}]
+                assert saves[0]["albumPick"] == album_token and saves[0]["budget"] == 5600
+                page.get_by_role("button", name="Sammlung", exact=True).click()
+                expect(page.get_by_text("Februar 2025")).to_be_visible()
                 assert not errors, errors
                 browser.close()
         finally:
             stop(process)
-    print("Crate Index Chromium flow passed (demo, filter, search, price preview, CRUD, reload, cover replacement, automatic-cover opt-in, mobile width).")
+    print("Crate Index Chromium flow passed (demo, filter, search, price preview, CRUD, reload, cover replacement, automatic-cover opt-in, Modal Soul wishlist picker, mobile width).")
 
 
 if __name__ == "__main__":

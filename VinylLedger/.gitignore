@@ -11,3 +11,4 @@ collection.json.*.tmp
 **/obj/
 /cover-preferences.json
 /cover-preferences.json.*.tmp
+/wishlist-covers/

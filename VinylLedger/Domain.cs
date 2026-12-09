@@ -1,13 +1,19 @@
 using System.Text.Json.Serialization;
 
-record RecordRow(Guid Id, string Title, string Artist, string Format, string Art, int Budget, OfferRow[] Offers);
+record RecordRow(Guid Id, string Title, string Artist, string Format, string Art, int Budget, OfferRow[] Offers)
+{
+    public int? AlbumYear { get; init; }
+    public string? AlbumEntity { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HasAlbumCover { get; init; }
+}
 record OfferRow(Guid Id, string Seller, string Grade, int Price, int Shipping, string Url)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public int Total => Price + Shipping;
 }
 
-record RecordInput(string? Title, string? Artist, string? Format, string? Art, int Budget)
+record RecordInput(string? Title, string? Artist, string? Format, string? Art, int Budget, Guid? AlbumPick = null)
 {
     internal static readonly string[] Covers = ["sun", "wave", "grid", "groove"];
     public string? Error() =>

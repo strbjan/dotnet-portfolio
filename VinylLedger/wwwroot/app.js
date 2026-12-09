@@ -29,7 +29,9 @@ function control(name, text, callback, label) {
 function img(record) {
   const result = node("img", "cover");
   result.alt = "";
-  result.src = "/art/" + (artwork.has(record.art) ? record.art : "groove") + ".svg";
+  const fallback = "/art/" + (artwork.has(record.art) ? record.art : "groove") + ".svg";
+  result.src = record.hasAlbumCover ? `/api/records/${record.id}/cover` : fallback;
+  if (record.hasAlbumCover) result.addEventListener("error", () => { result.src = fallback; }, {once:true});
   result.width = result.height = 52;
   return result;
 }
@@ -136,7 +138,8 @@ function sortOffers(record) {
 function renderDetail(record) {
   const heading = node("div", "detail-heading"), info = node("div", "detail-info");
   info.append(node("p", "eyebrow mono", record.artist), node("h3", "detail-title", record.title));
-  if (record.format) info.append(node("p", "detail-meta", record.format));
+  const albumDetails = [record.albumYear, record.format].filter(Boolean).join(" · ");
+  if (albumDetails) info.append(node("p", "detail-meta", albumDetails));
   heading.append(img(record), info, control("square", "✎", () => openRecord(record), "Platte bearbeiten"));
   const offers = sortOffers(record);
   const offerHeader = node("div", "offer-head");
@@ -206,6 +209,8 @@ function offerTable(record, offers) {
 
 function openEditor({kind, record, offer, title, values}) {
   setup = {kind, record, offer};
+  resetAlbumPicker();
+  $("album-picker").hidden = kind !== "record" || !!record;
   $("modal-title").textContent = title;
   $("fields").replaceChildren($(`${kind}-fields`).content.cloneNode(true));
   for (const [field, value] of Object.entries(values))
@@ -259,6 +264,7 @@ form.addEventListener("submit", event => {
   perform(async () => {
     const payload = Object.fromEntries(new FormData(form));
     if (kind === "record") {
+      if (!record && pickedAlbum) payload.albumPick = pickedAlbum.token;
       payload.budget = cents(payload.budget, "Budget");
       if (!payload.budget) throw new Error("Budget: Bitte mindestens 0,01 € eingeben.");
       const row = await api(record ? `records/${record.id}` : "records", record ? "PUT" : "POST", payload);
@@ -283,5 +289,109 @@ $("remove").addEventListener("click", () => {
     return record.id;
   }, kind === "record" ? "Platte entfernt." : "Angebot entfernt.");
 });
+
+let pickedAlbum = null, pickerTimer, pickerRequest, pickerQuery = "";
+
+function resetAlbumPicker() {
+  pickerRequest?.abort();
+  pickerRequest = null;
+  pickerQuery = "";
+  clearTimeout(pickerTimer);
+  pickedAlbum = null;
+  $("album-picker").open = false;
+  $("album-search").value = "";
+  $("album-results").replaceChildren();
+  $("album-results").hidden = true;
+  notice($("album-search-status"), "");
+  notice($("selected-album"), "");
+}
+
+function pickerStatus(text) { notice($("album-search-status"), text); }
+
+async function searchAlbums() {
+  clearTimeout(pickerTimer);
+  const title = $("album-search").value.trim();
+  if (title.length < 3) { pickerStatus("Gib mindestens drei Zeichen ein."); return; }
+  if (pickerRequest && !pickerRequest.signal.aborted && pickerQuery === title) return;
+  pickerRequest?.abort();
+  const controller = new AbortController();
+  pickerRequest = controller;
+  pickerQuery = title;
+  $("album-results").replaceChildren();
+  $("album-results").hidden = true;
+  pickerStatus("Alben werden gesucht …");
+  try {
+    const response = await fetch("/api/wishlist-albums/search", {
+      method: "POST", signal: controller.signal,
+      headers: {"X-Crate-Index":"1","Content-Type":"application/json"},
+      body: JSON.stringify({title})
+    });
+    const data = await response.json();
+    if (controller.signal.aborted || pickerRequest !== controller) return;
+    if (!response.ok) throw new Error(data?.message ?? "Die Albumsuche ist gerade nicht erreichbar.");
+    if (!data.length) { pickerStatus("Keine passenden Alben. Du kannst unten manuell eintragen."); return; }
+    pickerStatus(`${data.length} ${data.length === 1 ? "Album" : "Alben"} gefunden. Wähle einen Treffer.`);
+    $("album-results").replaceChildren(...data.map(albumResult));
+    $("album-results").hidden = false;
+  } catch (error) {
+    if (!controller.signal.aborted && pickerRequest === controller)
+      pickerStatus(error.message || "Die Albumsuche ist gerade nicht erreichbar.");
+  } finally { if (pickerRequest === controller) pickerRequest = null; }
+}
+
+function albumResult(album) {
+  const item = node("li"), button = control("album-result", "", () => selectAlbum(album));
+  const art = node("span", "album-result-art", [...album.artist].filter(c => /\p{L}|\p{N}/u.test(c)).slice(0, 2).join("").toUpperCase());
+  art.setAttribute("aria-hidden", "true");
+  if (album.preview) {
+    const image = node("img");
+    image.src = `/api/wishlist-albums/${encodeURIComponent(album.token)}/cover`;
+    image.alt = "";
+    image.loading = "lazy";
+    image.addEventListener("error", () => image.remove(), {once:true});
+    art.append(image);
+  }
+  const names = node("span", "album-result-names");
+  names.append(node("strong", "", album.title), node("span", "", [album.artist, album.year].filter(Boolean).join(" · ")));
+  button.append(art, names, node("span", "album-result-select", "Auswählen"));
+  item.append(button);
+  return item;
+}
+
+function selectAlbum(album) {
+  pickedAlbum = album;
+  form.elements.namedItem("title").value = album.title;
+  form.elements.namedItem("artist").value = album.artist;
+  $("album-picker").open = false;
+  notice($("selected-album"), [album.artist, album.title, album.year].filter(Boolean).join(" · "));
+  form.elements.namedItem("budget").focus();
+}
+
+$("album-search").addEventListener("input", () => {
+  pickerRequest?.abort();
+  clearTimeout(pickerTimer);
+  $("album-results").replaceChildren();
+  $("album-results").hidden = true;
+  pickerStatus("");
+  if ($("album-search").value.trim().length >= 3)
+    pickerTimer = setTimeout(searchAlbums, 625);
+});
+$("submit-album-search").addEventListener("click", searchAlbums);
+$("album-search").addEventListener("keydown", event => {
+  if (event.key === "Enter") { event.preventDefault(); searchAlbums(); }
+});
+$("album-picker").addEventListener("toggle", () => {
+  if (!$("album-picker").open) {
+    clearTimeout(pickerTimer);
+    pickerRequest?.abort();
+  }
+});
+form.addEventListener("input", event => {
+  if (pickedAlbum && ["title", "artist"].includes(event.target.name)) {
+    pickedAlbum = null;
+    notice($("selected-album"), "Online-Auswahl verworfen. Die Platte wird manuell gespeichert.");
+  }
+});
+dialog.addEventListener("close", resetAlbumPicker);
 
 load().catch(error => notice($("status"), "Wunschregal nicht verfügbar: " + error.message));
