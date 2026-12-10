@@ -57,6 +57,13 @@
               <option value="rating">Beste Passung</option></select></label>
         </div>
       </div>
+      <div class="rating-bar">
+        <div>
+          <strong>Fehlende Einschätzungen</strong>
+          <p id="rating-status" role="status" aria-live="polite">Bewertungsstatus wird geladen.</p>
+        </div>
+        <button id="rating-request" class="button secondary" type="button" disabled>Bewertungen anfragen</button>
+      </div>
       <div class="discovery-grid">
         <div id="suggestion-list" class="suggestion-list" aria-label="Stellenvorschläge"></div>
         <article class="suggestion-detail" id="suggestion-detail" aria-label="Stellendetails" tabindex="-1"></article>

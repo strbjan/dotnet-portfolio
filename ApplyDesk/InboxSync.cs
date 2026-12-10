@@ -141,7 +141,7 @@ sealed class InboxSync(string directory, BoardStore store, ILogger<InboxSync> lo
         return Publish(result);
     }
 
-    private static byte[] ReadBounded(string path, int maxBytes)
+    internal static byte[] ReadBounded(string path, int maxBytes)
     {
         if (new FileInfo(path).LinkTarget is not null) throw new InvalidDataException("Invalid local file.");
         using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
@@ -189,11 +189,11 @@ sealed class InboxSync(string directory, BoardStore store, ILogger<InboxSync> lo
         return (item, input, at, assessment);
     }
 
-    private static bool CleanList(string[]? items, int maxItems, int maxLength) =>
+    internal static bool CleanList(string[]? items, int maxItems, int maxLength) =>
         items is null || (items.Length <= maxItems && items.All(x => !string.IsNullOrWhiteSpace(x) &&
             x.Length <= maxLength && !x.Any(char.IsControl)));
-    private static string[]? TrimList(string[]? items) => items?.Select(x => x.Trim()).Distinct().ToArray();
-    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    internal static string[]? TrimList(string[]? items) => items?.Select(x => x.Trim()).Distinct().ToArray();
+    internal static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     private static bool Same(string[]? a, string[]? b) =>
         ReferenceEquals(a,b) || (a is not null && b is not null && a.SequenceEqual(b));
 
@@ -223,13 +223,13 @@ sealed class InboxSync(string directory, BoardStore store, ILogger<InboxSync> lo
         return true;
     }
 
-    private static bool ValidAdUrl(string? value) =>
+    internal static bool ValidAdUrl(string? value) =>
         Uri.TryCreate(value?.Trim(), UriKind.Absolute, out var url) && url.Scheme == "https" &&
         url.HostNameType == UriHostNameType.Dns && url.Host.Contains('.') &&
         !url.Host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase) && !url.IsLoopback &&
         string.IsNullOrEmpty(url.UserInfo);
 
-    private static string? UrlKey(string? value)
+    internal static string? UrlKey(string? value)
     {
         if (!Uri.TryCreate(value?.Trim(), UriKind.Absolute, out var url) ||
             url.Scheme is not ("https" or "http") || string.IsNullOrEmpty(url.Host))
@@ -248,8 +248,8 @@ sealed class InboxSync(string directory, BoardStore store, ILogger<InboxSync> lo
             url.AbsolutePath.Trim('/') + (query.Length == 0 ? "" : "?" + query) + url.Fragment;
     }
 
-    private static bool SafeId(string? value) => value is { Length: 64 } && value.All(char.IsAsciiHexDigit);
-    private static Guid IdFor(string sourceId) =>
+    internal static bool SafeId(string? value) => value is { Length: 64 } && value.All(char.IsAsciiHexDigit);
+    internal static Guid IdFor(string sourceId) =>
         new(SHA256.HashData(Encoding.UTF8.GetBytes("ApplyDesk/v1/" + sourceId.ToLowerInvariant())).AsSpan(0, 16));
     private static (string Company, string Title) Key(string company, string title) => (Normalize(company), Normalize(title));
     private static string Normalize(string text) => string.Join(' ', text.Normalize(NormalizationForm.FormKC)

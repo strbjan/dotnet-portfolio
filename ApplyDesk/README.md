@@ -149,3 +149,34 @@ ApplyDesk ausschließlich die importierte Einschätzung und lässt ersten
 Fundzeitpunkt, Bewerbungsstatus, Notizen und manuelle Eingaben bestehen.
 Die App legt dabei keine gelöschten Einträge erneut an. Nicht übergebene
 Felder bleiben bestehen. Ohne übereinstimmende URL gibt es kein Update.
+
+### Bewertungen anfragen
+
+**Neue Stellen → Bewertungen anfragen** legt fehlende Bewertungen lokal zur
+nächsten Prüfung vor. Erst dieser Knopf schreibt `rating-requests.json`. Es
+werden nur gemerkte, unbewertete Stellen mit öffentlicher HTTPS-Inserats-URL
+berücksichtigt, auch manuell angelegte Einträge. Keine privaten Notizen,
+Maildaten, Bewerbungsunterlagen oder Bewerbungsstatus werden in die
+Anfragedatei geschrieben. Eine Anfrage ist nicht sofort erledigt und die
+App selbst kontaktiert weder den Assistenten noch einen Arbeitgeber.
+
+Privater Datenordner, separate Dateien (je maximal 200 Einträge und 256 KiB):
+
+- `rating-requests.json`: `{"version":1,"requests":[{"requestId":"<SHA-256>",
+  "jobId":"<UUID>","company":"Beispiel","title":"Testrolle","location":"Wien",
+  "url":"https://example.com/job/1","requestedAt":"2026-03-04T15:22:00+01:00"}]}`.
+  Nicht erneut verarbeiten, wenn dieselbe `requestId` wieder erscheint.
+- `rating-responses.json`: `{"version":1,"responses":[{"jobId":"<UUID>",
+  "requestId":"<SHA-256>","url":"https://example.com/job/1","fitStars":4,
+  "fitReason":"Fiktive Begründung"}]}`. Der Helfer ersetzt diese Datei atomar.
+  Für einen bereits importierten Vorschlag kann statt `jobId` und
+  `requestId` dessen `sourceEventId` verwendet werden. Die URL muss
+  weiterhin der ursprünglichen Inserats-URL entsprechen. Für Zusatzfelder
+  (`summary`, `requirements`, `strengths`, `gaps`) gelten die obigen Limits.
+
+Beim Start und alle 15 Sekunden prüft die App lokal auf Rückmeldungen. Nur
+eine noch fehlende Einschätzung wird ergänzt; bestehende Bewertungen und
+manuelle Felder werden nicht überschrieben. Gelöschte oder falsche IDs
+erzeugen keine Bewerbungen. Fehlen die nötigen Fakten zur Stelle, bleibt
+sie unbewertet. Niemals diese privaten Dateien ins öffentliche Repo legen.
+Test mit ausschließlich fiktiven Daten: `python3 tests/ratings.py`.

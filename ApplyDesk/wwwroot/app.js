@@ -164,7 +164,7 @@ function renderSuggestionDetail(job) {
     detail.replaceChildren(
       el("div", "eyebrow", "DEIN NÄCHSTER SCHRITT"),
       el("h3", "detail-title", "Keine Stellen in dieser Ansicht"),
-      el("p", "detail-muted", jobs.some(j => j.status === "saved" && j.importSource === "suggestion")
+      el("p", "detail-muted", jobs.some(isCandidate)
         ? "Ändere die Suche oder den Filter, um mehr Vorschläge zu sehen."
         : "Sobald neue Vorschläge importiert werden, findest du sie hier. Abgeschickte Bewerbungen bleiben im Tab Bewerbungen."));
     return;
@@ -206,8 +206,12 @@ function renderSuggestionDetail(job) {
   detail.replaceChildren(...items);
 }
 
+function isCandidate(job) {
+  return job.status === "saved" && (job.importSource === "suggestion" || /^https:\/\//i.test(job.url || ""));
+}
+
 function renderSuggestions() {
-  const candidates = jobs.filter(j => j.status === "saved" && j.importSource === "suggestion");
+  const candidates = jobs.filter(isCandidate);
   $("new-tab-count").textContent = String(candidates.length);
   const search = $("suggestion-search").value.trim().toLocaleLowerCase("de-AT");
   const minFit = Number($("min-fit").value);
@@ -353,3 +357,35 @@ $("sync").addEventListener("click", () => void showSync(true));
 void showSync();
 setInterval(() => { if (!document.hidden && !busy) void showSync(); }, 12000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !busy) void showSync(); });
+
+let latestRating;
+let checkingRatings = false;
+async function showRatings(queue = false) {
+  if (checkingRatings) return;
+  checkingRatings = true;
+  const button = $("rating-request");
+  if (queue) button.disabled = true;
+  try {
+    const snapshot = await api(queue ? "/api/ratings/request" : "/api/ratings/status", queue ? "POST" : "GET");
+    const counts = [];
+    if (snapshot.newlyQueued) counts.push(`${snapshot.newlyQueued} lokal vorgemerkt.`);
+    if (snapshot.pending) counts.push(`${snapshot.pending} warten auf die nächste Prüfung.`);
+    if (snapshot.requestable) counts.push(`${snapshot.requestable} ohne Anfrage.`);
+    if (snapshot.problem) counts.push(snapshot.problem);
+    if (!counts.length) counts.push("Keine offenen Bewertungen für gemerkte Stellen mit HTTPS-Inserat.");
+    if (snapshot.pending) counts.push("Rückmeldungen sind nicht sofort verfügbar.");
+    $("rating-status").textContent = counts.join(" ");
+    button.disabled = !snapshot.requestable;
+    if (!busy && snapshot.latestApplied && latestRating !== snapshot.latestApplied) {
+      await refresh();
+      latestRating = snapshot.latestApplied;
+    }
+  } catch {
+    $("rating-status").textContent = "Bewertungsstatus konnte nicht geladen werden.";
+    button.disabled = false;
+  } finally { checkingRatings = false; }
+}
+$("rating-request").addEventListener("click", () => void showRatings(true));
+void showRatings();
+setInterval(() => { if (!document.hidden && !busy) void showRatings(); }, 12000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !busy) void showRatings(); });

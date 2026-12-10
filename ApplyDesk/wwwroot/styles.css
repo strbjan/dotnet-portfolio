@@ -148,3 +148,8 @@ textarea { resize: vertical }
   .discovery-head { padding:15px; }
 }
 @media (max-width:520px) { .detail-context { grid-template-columns:1fr; } }
+.rating-bar { background:#edf3e9; border-bottom:1px solid var(--line); padding:12px 20px;
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:9px; }
+.rating-bar strong { display:block; font-size:.875rem; color:#2e5345; }
+.rating-bar p { font-size:.8125rem; color:#405c50; }
+.rating-bar button { min-height:38px; }

@@ -9,6 +9,9 @@ builder.Services.AddSingleton(new BoardStore(root));
 builder.Services.AddSingleton(sp => new InboxSync(root, sp.GetRequiredService<BoardStore>(),
     sp.GetRequiredService<ILogger<InboxSync>>()));
 builder.Services.AddHostedService(sp => sp.GetRequiredService<InboxSync>());
+builder.Services.AddSingleton(sp => new RatingSync(root, sp.GetRequiredService<BoardStore>(),
+    sp.GetRequiredService<ILogger<RatingSync>>()));
+builder.Services.AddHostedService(sp => sp.GetRequiredService<RatingSync>());
 var app = builder.Build();
 
 // Local, single-user app. Reject non-local hosts and cross-origin browser writes.
@@ -44,6 +47,8 @@ app.UseStaticFiles();
 app.MapGet("/api/jobs", (BoardStore store) => store.Read());
 app.MapGet("/api/sync/status", (InboxSync inbox) => inbox.Read());
 app.MapPost("/api/sync/check", (InboxSync inbox, CancellationToken token) => inbox.CheckAsync(token));
+app.MapGet("/api/ratings/status", (RatingSync ratings) => ratings.State());
+app.MapPost("/api/ratings/request", (RatingSync ratings) => ratings.QueueUnassessed());
 app.MapPost("/api/jobs", (JobInput input, BoardStore store) =>
 {
     if (Rules.Validate(input) is { } problem) return Results.ValidationProblem(problem);
