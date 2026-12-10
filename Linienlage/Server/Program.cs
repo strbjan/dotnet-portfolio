@@ -75,7 +75,11 @@ app.Use(async (ctx,next)=>
     await next(ctx);
 });
 app.UseDefaultFiles();
-app.UseStaticFiles();
+// Blazor WASM loads fingerprinted ICU assets with Subresource Integrity.
+var mime=new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
+mime.Mappings[".dat"]="application/octet-stream";
+mime.Mappings[".wasm"]="application/wasm";
+app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider=mime });
 app.MapGet("/api/config",()=>new {live=true,desktop=desktopMode});
 app.MapGet("/api/alerts",(FeedService feeds,CancellationToken cancel)=>
     feeds.FetchAsync("alerts","trafficInfoList?name=stoerunglang&name=stoerungkurz&name=aufzugsinfo",

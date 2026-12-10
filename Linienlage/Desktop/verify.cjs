@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const {mkdtempSync,rmSync}=require('node:fs');
+const {mkdtempSync,rmSync,readdirSync,readFileSync}=require('node:fs');
 const {tmpdir}=require('node:os');
 const {join}=require('node:path');
 const {startBackend}=require('./host.cjs');
@@ -21,6 +21,15 @@ async function verify() {
     const boot=await get('/'+blazor[1]);
     assert.match(boot.headers.get('content-type'),/javascript/);
     await boot.arrayBuffer();
+    const framework=join(process.argv[2],'wwwroot','_framework');
+    const dataFiles=readdirSync(framework).filter(file=>file.endsWith('.dat'));
+    assert.ok(dataFiles.length,'The browser's ICU data must ship with the app.');
+    for(const file of dataFiles) {
+      const result=await get('/_framework/'+file);
+      assert.equal(result.status,200);
+      assert.equal(result.headers.get('content-type'),'application/octet-stream');
+      assert.deepEqual(Buffer.from(await result.arrayBuffer()),readFileSync(join(framework,file)));
+    }
     const net=await (await get('/data/network.json')).json();
     assert.equal(net.lines.length,8);
     assert.ok(net.stations.some(x=>x.id===60201320));
