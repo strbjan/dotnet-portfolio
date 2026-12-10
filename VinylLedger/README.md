@@ -39,7 +39,7 @@ AI-assisted portfolio project. No actual user records, storefront listings, offi
 
 ## Keep an existing collection
 
-Open **Sammlung** and import a UTF-8 Discogs collection CSV (up to 1 MiB / 10,000 rows). Artist and Title are required; the standard Discogs identifiers and release metadata are read when present. Optional `Purchase Month` values use `YYYY-MM`. Missing months remain unknown: a Discogs **Date Added** is not a purchase date. The app groups by recorded purchase month and displays import counts.
+Open **Sammlung → Import, Cover und Verwaltung** and import a UTF-8 Discogs collection CSV (up to 1 MiB / 10,000 rows). Artist and Title are required; the standard Discogs identifiers and release metadata are read when present. Optional `Purchase Month` values use `YYYY-MM`. Missing months remain unknown: a Discogs **Date Added** is not a purchase date. Browse artwork in **Coverregal**, or switch to **Kaufchronik** for records grouped by known purchase month. Both views share the same search and open the same cover editor.
 
 Reimports match a Discogs release ID first, with a deterministic normalized metadata key for rows without IDs. This tracks one row per pressing, not multiple physical copies of an identical release. Blank months on reimport retain a previously known month. Collection data is stored separately in local `collection.json`; clearing the collection leaves the wishlist untouched. Never commit your own exports or collection files. There is no Discogs connection and no network request to an outside service during import.
 
@@ -51,7 +51,7 @@ The app stores image bytes under `covers/` in its existing private data director
 
 ### Find missing covers (optional)
 
-In **Sammlung**, click **Cover automatisch finden** to look up all blank cover slots. Nothing is sent on a regular import unless you explicitly check **Nach Import automatisch suchen**. That disabled-by-default preference is saved locally, so it survives reopening the Mac app. Reopening the app alone never starts a search. You can stop a running batch; covers already saved remain. Existing images, including manually added ones, aren't overwritten.
+In **Sammlung → Import, Cover und Verwaltung**, click **Cover automatisch finden** to look up all blank cover slots. Nothing is sent on a regular import unless you explicitly check **Nach Import automatisch suchen**. That disabled-by-default preference is saved locally, so it survives reopening the Mac app. Reopening the app alone never starts a search. You can stop a running batch; covers already saved remain. Existing images, including manually added ones, aren't overwritten.
 
 The server sends the album title to Wikidata and compares the reported artist locally. It only requests an image when the public data identifies one unambiguous MusicBrainz album release group, ignoring singles and uncertain results. Cover Art Archive / Internet Archive receive only the public release-group ID or its image path. No CSV, purchase months, Discogs collection IDs, account details, or purchase information are transmitted. The result is a release-group image, not guaranteed to match every individual pressing. No image is shown when metadata is ambiguous, a service is temporarily unavailable, or no cover is provided.
 

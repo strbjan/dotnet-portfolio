@@ -226,3 +226,51 @@ dialog::backdrop { background: #1716118a }
 .album-selected { margin: 0 0 11px; background: #e6ebc9; border-left: 3px solid #6c7635; padding: 6px 8px; font-size: .81rem }
 .collection-heading #collection-add { margin-top: 12px }
 .wishlist-cover-tools { border-bottom-color: var(--ink) }
+
+/* A record jacket for each side, with a cover-first collection. */
+.hero,.collection-jacket { background:#211f1c; color:#f8eddb; border-color:#211f1c; overflow:hidden }
+.hero-copy .intro,.collection-jacket .intro { color:#ded4c5 }
+.hero h1 em,.collection-jacket h1 em { color:#d5ec83 }
+.hero-copy .kicker,.collection-jacket .kicker { color:#ddd1be }
+.hero-copy .kicker span,.collection-jacket .kicker span { color:#d5ec83 }
+.hero-buttons { display:flex; flex-wrap:wrap; gap:.65rem; align-items:center }
+.hero-buttons .action,.collection-jacket .action { color:#f8eddb; border-color:#bead97 }
+.hero-buttons .action.ink,.collection-jacket .action.ink { background:#d5ec83; color:#25251e; border-color:#d5ec83 }
+.hero-buttons .action:hover,.collection-jacket .action:hover { background:#faf0dd; color:#25251e }
+.groove-art { min-height:310px; position:relative; isolation:isolate; display:grid; place-items:center; background:#b44934; overflow:hidden }
+.groove-art::before { content:""; position:absolute; inset:0; z-index:-1; background:repeating-linear-gradient(124deg,transparent 0 34px,#f3b28333 34px 35px,transparent 35px 40px), radial-gradient(ellipse at 75% 4%,#e37e51,transparent 65%) }
+.groove-disc { width:min(66%,385px); aspect-ratio:1; margin:40px 0; border-radius:50%; display:grid; place-items:center; position:relative; transform:rotate(-18deg); box-shadow:12px 17px 0 #361b1a50; background: conic-gradient(from 25deg,#16171600,#dfdfd431 54deg,#16171600 94deg,#16171600 208deg,#dfdfd426 257deg,#16171600 300deg),repeating-radial-gradient(circle,#161716 0 2px,#2c2d2b 2.5px 3.2px,#161716 4.2px 6px); border:2px solid #22231f }
+.groove-disc i { width:32%; aspect-ratio:1; display:grid; place-items:center; border-radius:50%; border:4px double #25251e; background:linear-gradient(170deg,#ecb37d 50%,#d6ed83 50%) }
+.groove-disc i::before { content:""; width:9%; aspect-ratio:1; border-radius:50%; background:#231f1c }
+.press-label,.press-bottom { position:absolute; left:16px; right:16px; display:flex; justify-content:space-between; gap:.5rem; color:#fff0dd; font-size:.65rem; letter-spacing:.11em }
+.press-label { top:15px }.press-bottom { bottom:15px }
+.collection-jacket { display:grid; grid-template-columns:1.04fr .96fr; margin:26px 0 14px; padding:0; min-height:290px }
+.collection-jacket>div:first-child { padding:clamp(23px,4vw,48px) }
+.collection-jacket .intro { margin-top:1rem }
+.collection-jacket-art { background:#354039; padding:18px; display:flex; flex-direction:column; justify-content:space-between; gap:10px; min-width:0 }
+.collection-jacket-art .mono { color:#ecdfc8; font-size:.66rem; letter-spacing:.12em }
+.spines { min-height:135px; height:65%; border:4px solid #666554; border-top:0; border-bottom:9px solid #5b5141; background:repeating-linear-gradient(90deg,#282b26 0 2px,#cda87c 2px 12px,#282b26 12px 15px,#bc5f45 15px 32px,#282b26 32px 35px,#cfdc83 35px 43px,#282b26 43px 46px,#d2b596 46px 62px,#282b26 62px 65px,#7b9586 65px 76px); box-shadow:inset 0 12px 0 #fff1d220,inset 0 -18px 0 #30241844; transform:skewY(-5deg) }
+.collection-admin { border:1px solid var(--line); background:var(--white) }
+.collection-admin>summary { padding:12px 15px; cursor:pointer; font-weight:690 }
+.collection-admin .import-card,.collection-admin .auto-covers { margin:0; border-inline:0; border-bottom:0 }
+.collection-admin-footer { padding:9px 14px; display:flex; justify-content:flex-end; border-top:1px solid var(--line) }
+.collection-main+.notice,.collection-view>.notice { margin:9px 0 }
+.collection-toolbar { margin-bottom:15px; border-top:1px solid var(--line); padding:10px; background:var(--white); gap:10px }
+.collection-toolbar input { flex:1 1 245px; min-width:0; max-width:440px }
+.shelf-toggle { display:flex; flex:0 0 auto; align-items:center; gap:5px }
+.shelf-toggle .view-button { border:1px solid var(--line); min-height:38px; padding:6px 9px }
+.shelf-toggle .view-button[aria-pressed=true] { border-color:#2a2821; background:#2a2821; color:#fff6e8 }
+#collection-cover-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(158px,45%),1fr)); gap:clamp(12px,2.4vw,27px); align-items:start }
+#collection-cover-grid>.collection-blank { grid-column:1/-1 }
+.shelf-card { min-width:0; background:#fbf6ed; border:1px solid var(--line) }
+.shelf-art { width:100%; aspect-ratio:1; display:block; position:relative; padding:0; border:0; background:#25251f; cursor:pointer; overflow:hidden }
+.shelf-art>.collection-art { width:100%; height:100%; border:0; background:repeating-radial-gradient(circle at center,#383930 0 2px,#25251f 3px 6px) }
+.shelf-edit { position:absolute; z-index:2; bottom:0; right:0; padding:4px 7px; color:#fff7e9; background:#23251fea; font-size:.6rem; line-height:1.4 }
+.shelf-art:hover .shelf-edit,.shelf-art:focus-visible .shelf-edit { background:#d5ec83; color:#202019 }
+.shelf-art:focus-visible { outline:3px solid #d5ec83; outline-offset:-4px; z-index:2 }
+.shelf-caption { padding:9px 10px 11px; }
+.shelf-caption strong,.shelf-caption p { display:block; margin:0; line-height:1.28; overflow-wrap:anywhere; }
+.shelf-caption p { color:var(--dim); font-size:.8rem; margin-top:3px }
+#shelf-more { display:block; margin:18px auto }
+#shelf-more[hidden] { display:none }
+@media(max-width:680px) { .groove-art { height:auto; min-height:185px }.groove-disc { width:min(56%,230px);margin:29px 0 }.collection-jacket { grid-template-columns:1fr;margin-top:16px }.collection-jacket-art { display:none }.collection-toolbar .shelf-toggle { margin-left:auto } }

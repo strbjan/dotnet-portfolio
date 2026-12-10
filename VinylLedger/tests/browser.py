@@ -68,7 +68,8 @@ def main():
                 assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth"), page.evaluate(
                     "({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth, inner: innerWidth, culprits: [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > document.documentElement.clientWidth && !e.closest('.table-wrap')).map(e=>[e.tagName,e.className,e.getBoundingClientRect().right]).slice(0,20) })")
                 page.get_by_role("button", name="Sammlung", exact=True).click()
-                expect(page.get_by_role("heading", name="Deine Sammlung.")).to_be_visible()
+                expect(page.get_by_role("heading", name="Aus dem Regal.")).to_be_visible()
+                page.get_by_text("Import, Cover und Verwaltung", exact=True).click()
                 payload = ('Catalog#,Artist,Title,release_id,Date Added,Purchase Month\n'
                            'TEST-001,"Arc, East",Demo Single,98701,2025-03-11,2025-02\n'
                            'TEST-002,Night Arc,Untitled,98702,2025-03-11,')
@@ -77,10 +78,13 @@ def main():
                 })
                 page.get_by_role("button", name="Lokal importieren").click()
                 expect(page.get_by_text("Import: 2 neu", exact=False)).to_be_visible()
+                expect(page.locator(".shelf-card")).to_have_count(2)
+                page.get_by_role("button", name="Kaufchronik").click()
                 expect(page.get_by_text("Kaufmonat unbekannt")).to_be_visible()
                 expect(page.get_by_text("Februar 2025")).to_be_visible()
+                page.get_by_role("button", name="Coverregal").click()
                 page.locator("#collection-search").fill("single")
-                expect(page.locator(".library-record")).to_have_count(1)
+                expect(page.locator(".shelf-card")).to_have_count(1)
                 page.get_by_role("button", name="Cover für Demo Single verwalten").click()
                 expect(page.get_by_role("link", name="Auf Discogs öffnen")).to_have_attribute("href", "https://www.discogs.com/release/98701")
                 page.locator("#cover-file").set_input_files({
@@ -88,7 +92,7 @@ def main():
                 })
                 page.get_by_role("button", name="Cover speichern").click()
                 expect(page.get_by_text("Cover lokal gespeichert.")).to_be_visible()
-                thumb = page.locator(".library-record .collection-art img")
+                thumb = page.locator(".shelf-card .collection-art img")
                 expect(thumb).to_be_visible()
                 thumb.scroll_into_view_if_needed()
                 expect(thumb).to_have_js_property("naturalWidth", 1)
@@ -108,7 +112,10 @@ def main():
                 page.once("dialog", lambda confirm: confirm.accept())
                 page.get_by_role("button", name="Cover entfernen").click()
                 expect(thumb).to_have_count(0)
+                page.get_by_role("button", name="Kaufchronik").click()
                 expect(page.get_by_text("Februar 2025")).to_be_visible()
+                page.get_by_role("button", name="Coverregal").click()
+                page.get_by_text("Import, Cover und Verwaltung", exact=True).click()
                 queried = []
 
                 def mock_cover(route):
@@ -145,6 +152,7 @@ def main():
                 total_queries = len(queried)
                 page.reload()
                 page.get_by_role("button", name="Sammlung", exact=True).click()
+                page.get_by_text("Import, Cover und Verwaltung", exact=True).click()
                 expect(page.get_by_role("checkbox", name="Nach Import automatisch suchen")).to_be_checked()
                 assert len(queried) == total_queries, "Reopening alone triggered an external lookup"
                 assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
