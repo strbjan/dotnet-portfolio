@@ -5,7 +5,7 @@ record JobInput(string? Company, string? Title, string? Location, string? Status
     int? Salary, DateOnly? FollowUp, string? Notes);
 record StatusChange(string? From, string To, DateTimeOffset At);
 record Job(Guid Id, string Company, string Title, string Location, string Status, string Url,
-    int? Salary, DateOnly? FollowUp, string Notes, StatusChange[] History, DateTimeOffset UpdatedAt);
+    int? Salary, DateOnly? FollowUp, string Notes, StatusChange[] History, DateTimeOffset UpdatedAt, string? ImportSource = null);
 
 static class Rules
 {
@@ -32,6 +32,13 @@ static class Rules
         new(id, input.Company!.Trim(), input.Title!.Trim(), input.Location?.Trim() ?? "",
             input.Status!, input.Url?.Trim() ?? "", input.Salary, input.FollowUp,
             input.Notes?.Trim() ?? "", history, updated);
+
+    public static bool CanMarkApplied(Job job) => job.Status == "saved" &&
+        job.History.All(change => change.To == "saved");
+
+    public static Job AsApplied(Job job, DateTimeOffset eventAt, DateTimeOffset updatedAt) =>
+        job with { Status = "applied", History = [.. job.History, new("saved", "applied", eventAt)],
+            UpdatedAt = updatedAt };
 
     public static Job[] Demo(DateOnly today)
     {

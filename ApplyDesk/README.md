@@ -85,3 +85,41 @@ bestehende Einträge bleiben unverändert. Ohne eingerichteten Helfer
 wartet die App auf eine lokale Datei; es gibt keine Cloud-Synchronisation.
 
 Test mit ausschließlich fiktiven Daten: `dotnet build && python3 tests/sync.py`.
+
+### Stellenvorschläge zusätzlich übernehmen (Schema v2)
+
+Bei gemischten Stapeln `version: 2` setzen. Bestätigungen behalten ihren
+bisherigen Aufbau; optional darf eine bestätigte Bewerbung in v2 dieselbe
+direkte HTTPS-Inserats-URL angeben. Ein Vorschlag enthält ausschließlich
+öffentliche Angaben zur Stelle:
+
+```json
+{
+  "version": 2,
+  "events": [{
+    "eventId": "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+    "kind": "job-suggestion",
+    "company": "Fiktive Firma",
+    "title": "IT Support",
+    "location": "Wien",
+    "url": "https://example.com/jobs/demo",
+    "summary": "Ab 3.400 € brutto; hybrid; Erfahrung mit Windows hilfreich.",
+    "discoveredAt": "2026-03-04T15:00:00+01:00"
+  }]
+}
+```
+
+`location` und `summary` sind optional; die Kurzinfo darf maximal 600
+Zeichen lang sein. Jeder Vorschlag wird als **Gemerkt** angelegt, nicht
+als abgeschickte Bewerbung. ApplyDesk erkennt Duplikate über normalisierte
+Firma und Rolle oder dieselbe URL (abgesehen von Trackingparametern wie
+`utm_source`). Über **Inserat öffnen** bewirbst du dich selbst; erst danach
+klickst du in ApplyDesk **Als beworben markieren**. Dieser Klick ändert nur
+dein Board und sendet nichts.
+
+Eine echte **Bewerbungsbestätigung** darf einen eindeutig zugeordneten,
+noch nie anders bearbeiteten Vorschlag von **Gemerkt** auf **Beworben**
+setzen. Alle vorhandenen Eingaben bleiben erhalten; manuell gepflegte
+Einträge ohne Vorschlagsherkunft und Fälle mit mehreren Zuordnungen werden
+nicht automatisch geändert. Abgeschlossene oder bereits weiter bearbeitete
+Einträge werden nicht herabgestuft. Test: `python3 tests/suggestions.py`.

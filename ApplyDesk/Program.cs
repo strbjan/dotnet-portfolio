@@ -66,10 +66,26 @@ app.MapPut("/api/jobs/{id:guid}", (Guid id, JobInput input, BoardStore store) =>
         var now = DateTimeOffset.UtcNow;
         var history = old.Status == input.Status ? old.History :
             old.History.Append(new(old.Status, input.Status!, now)).ToArray();
-        rows[index] = saved = Rules.Make(input, id, history, now);
+        rows[index] = saved = Rules.Make(input, id, history, now) with { ImportSource = old.ImportSource };
         return true;
     });
     return saved is null ? Results.NotFound() : Results.Ok(saved);
+});
+app.MapPost("/api/jobs/{id:guid}/applied", (Guid id, BoardStore store) =>
+{
+    Job? found = null;
+    store.Change(rows =>
+    {
+        var index = rows.FindIndex(j => j.Id == id);
+        if (index < 0) return false;
+        found = rows[index];
+        if (!Rules.CanMarkApplied(found)) return false;
+        var now = DateTimeOffset.UtcNow;
+        rows[index] = found = Rules.AsApplied(found, now, now);
+        return true;
+    });
+    return found is null ? Results.NotFound() : found.Status == "applied" ? Results.Ok(found) :
+        Results.Conflict(new { message = "Diese Stelle wurde bereits bearbeitet. Bitte den aktuellen Status prüfen." });
 });
 app.MapDelete("/api/jobs/{id:guid}", (Guid id, BoardStore store) =>
     store.Change(rows => rows.RemoveAll(j => j.Id == id) > 0) ? Results.NoContent() : Results.NotFound());

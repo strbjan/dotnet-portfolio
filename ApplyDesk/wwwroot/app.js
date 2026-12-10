@@ -63,6 +63,8 @@ function card(job) {
   if (job.location) article.append(el("p", "muted", job.location));
   if (job.notes) article.append(el("p", "job-notes", job.notes));
   const meta = el("div", "job-meta");
+  if (job.importSource === "suggestion" && job.status === "saved")
+    meta.append(el("span", "chip", "Stellenvorschlag"));
   if (job.salary !== null) meta.append(el("span", "chip", money.format(job.salary)));
   if (job.followUp) {
     const day = dateFormat.format(new Date(job.followUp + "T12:00:00"));
@@ -70,13 +72,22 @@ function card(job) {
       (job.followUp === localDate() ? "Heute fällig" : "Überfällig · " + day) : "Wiedervorlage · " + day));
   }
   if (job.url) {
-    const link = el("a", "chip link", "Inserat ↗");
+    const link = el("a", "chip link", job.status === "saved" ? "Inserat öffnen ↗" : "Inserat ↗");
     link.href = job.url;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     meta.append(link);
   }
   if (meta.childElementCount) article.append(meta);
+  if (job.status === "saved" && job.history.every(change => change.to === "saved")) {
+    const appliedButton = el("button", "button secondary mark-applied", "✓ Als beworben markieren");
+    appliedButton.type = "button";
+    appliedButton.addEventListener("click", () => {
+      if (!confirm("Hast du die Bewerbung bereits abgeschickt? ApplyDesk sendet nichts.")) return;
+      void mutate(() => api(`/api/jobs/${job.id}/applied`, "POST"), "Als beworben markiert.");
+    });
+    article.append(appliedButton);
+  }
   return article;
 }
 
