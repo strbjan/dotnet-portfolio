@@ -78,9 +78,24 @@
       <div class="goods-head collection-head"><div><p class="mono eyebrow"><span class="dot">●</span> DEIN BESTAND</p><h2 id="collection-layout-title">Coverregal</h2></div><div class="summary mono"><span id="collection-count"></span><span id="collection-month-count"></span></div></div>
       <div class="collection-controls collection-toolbar">
         <label class="sr" for="collection-search">Sammlung durchsuchen</label><input type="search" id="collection-search" placeholder="Artist, Platte, Label oder Kaufmonat …">
-        <div class="shelf-toggle" role="group" aria-label="Ansicht der Sammlung"><button class="view-button mono" id="layout-shelf" aria-pressed="true" type="button">Coverregal</button><button class="view-button mono" id="layout-archive" aria-pressed="false" type="button">Kaufchronik</button></div>
+        <div class="shelf-toggle" role="group" aria-label="Ansicht der Sammlung"><button class="view-button mono" id="layout-shelf" aria-pressed="true" type="button">Coverregal</button><button class="view-button mono" id="layout-bin" aria-pressed="false" type="button">Plattenkarussell</button><button class="view-button mono" id="layout-archive" aria-pressed="false" type="button">Kaufchronik</button></div>
       </div>
       <div id="collection-shelf"><div id="collection-cover-grid"></div><button id="shelf-more" class="action compact" type="button" hidden>Mehr Platten zeigen</button></div>
+      <div id="collection-bin" class="vinyl-bin" hidden>
+        <div class="bin-deck">
+          <div class="bin-top mono" aria-hidden="true"><span><i></i> CRATE INDEX</span><span>03 / ROTARY BROWSER</span></div>
+          <div id="bin-viewport" class="bin-viewport" tabindex="0" role="region" aria-label="Plattenkarussell" aria-describedby="bin-help">
+            <div class="bin-plinth" aria-hidden="true"></div><div id="bin-covers" class="bin-covers" aria-hidden="true"></div>
+          </div>
+          <div class="bin-controls"><button id="bin-prev" type="button" class="action compact" aria-label="Vorherige Platte">←</button><p id="bin-position" class="mono" aria-live="polite"></p><button id="bin-next" type="button" class="action compact" aria-label="Nächste Platte">→</button></div>
+          <p id="bin-help">Wischen, ziehen oder mit den Pfeiltasten blättern.</p>
+        </div>
+        <aside class="bin-details" aria-label="Ausgewählte Platte">
+          <p class="mono kicker"><span>03</span> &nbsp; / &nbsp; JETZT IM FOKUS</p>
+          <h3 id="bin-title"></h3><p id="bin-artist"></p>
+          <dl id="bin-metadata"></dl><button id="bin-edit" class="action compact" type="button" hidden>Cover verwalten</button>
+        </aside>
+      </div>
       <div id="collection-groups" aria-live="polite"></div>
     </section>
   </main>

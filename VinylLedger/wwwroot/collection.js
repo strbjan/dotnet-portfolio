@@ -1,6 +1,8 @@
 const $ = id => document.getElementById(id);
 let library = [], loaded = false, busy = false, editingCover, coverRevision = 0, searchingCovers = null;
 let layout = "shelf", visibleCovers = 36;
+let binRows = [], binIndex = 0, binKey, gesture;
+let binItems = new Map();
 let autoAfterImport = false, preferencesReady = false, savingPreference = false;
 const monthLabel = new Intl.DateTimeFormat("de-AT", {year:"numeric", month:"long", timeZone:"UTC"});
 
@@ -42,11 +44,13 @@ function render() {
     groups.get(row.purchaseMonth).push(row);
   }
   $("collection-shelf").hidden = layout !== "shelf";
+  $("collection-bin").hidden = layout !== "bin";
   $("collection-groups").hidden = layout !== "archive";
   if (layout === "shelf") {
     renderShelf(Array.from(groups.values()).flat());
     return;
   }
+  if (layout === "bin") { updateBin(Array.from(groups.values()).flat()); return; }
   $("collection-groups").replaceChildren(...Array.from(groups, ([month, rows]) => {
     const section = element("section", "month-group", "");
     const header = element("header", "month-head", "");
@@ -92,10 +96,108 @@ function renderShelf(rows) {
 function setLayout(next) {
   layout = next;
   $("layout-shelf").setAttribute("aria-pressed", String(next === "shelf"));
+  $("layout-bin").setAttribute("aria-pressed", String(next === "bin"));
   $("layout-archive").setAttribute("aria-pressed", String(next === "archive"));
-  $("collection-layout-title").textContent = next === "shelf" ? "Coverregal" : "Platten nach Kaufmonat";
+  $("collection-layout-title").textContent = next === "shelf" ? "Coverregal" : next === "bin" ? "Plattenkarussell" : "Platten nach Kaufmonat";
   render();
 }
+
+
+function updateBin(rows) {
+  binRows = rows;
+  const found = rows.findIndex(row => row.key === binKey);
+  binIndex = found >= 0 ? found : 0;
+  renderBin();
+}
+
+function renderBin() {
+  const count = binRows.length;
+  const current = binRows[binIndex];
+  const keep = new Set();
+  if (current) binKey = current.key;
+  $("bin-title").textContent = current?.title ?? (library.length ? "Keine Platte gefunden." : "Noch keine Platten im Regal.");
+  $("bin-artist").textContent = current?.artist ?? "";
+  const parts = current ? [
+    ["Label", current.label], ["Katalognr.", current.catalog],
+    ["Ausgabe", current.released && current.released !== "0" ? current.released : ""],
+    ["Format", current.format], ["Kaufmonat", current.purchaseMonth ? monthLabel.format(new Date(current.purchaseMonth + "-01T00:00:00Z")) : "Unbekannt"]
+  ].filter(([,v])=>v) : [];
+  $("bin-metadata").replaceChildren(...parts.map(([k,v])=>{
+    const row=element("div","","");
+    row.append(element("dt","mono",k),element("dd","",v));
+    return row;
+  }));
+  $("bin-edit").hidden = !current;
+  $("bin-prev").disabled = $("bin-next").disabled = count < 2;
+  $("bin-position").textContent = current ? `${binIndex+1} / ${count} · ${current.title}` : "0 / 0";
+  for (let d=-3; d<=3; d++) {
+    if (!count || Math.abs(d) > Math.floor(count/2) || (count % 2 === 0 && d === count/2)) continue;
+    const row = binRows[(binIndex+d+count)%count];
+    keep.add(row.key);
+    let item = binItems.get(row.key);
+    if (!item || item.revision !== coverRevision) {
+      item?.node.remove();
+      const node = element("div","bin-sleeve","");
+      node.append(thumbnail(row),element("span","bin-sleeve-title mono",row.title));
+      item = {node,revision:coverRevision};
+      binItems.set(row.key,item);
+      $("bin-covers").append(node);
+    }
+    const a = Math.abs(d);
+    const style = item.node.style;
+    style.setProperty("--lane", String(d));
+    style.setProperty("--curve", String(a));
+    style.setProperty("--lift", d === 0 ? "-20px" : "0px");
+    style.zIndex = String(12-a);
+    item.node.classList.toggle("bin-selected",d===0);
+  }
+  for(const [key,item] of binItems) if(!keep.has(key)){item.node.remove();binItems.delete(key);}
+}
+
+function stepBin(delta) {
+  const count = binRows.length;
+  if (count < 2) return;
+  binIndex = (binIndex + delta + count) % count;
+  renderBin();
+}
+
+const binViewport = $("bin-viewport");
+$("bin-prev").addEventListener("click", () => stepBin(-1));
+$("bin-next").addEventListener("click", () => stepBin(1));
+$("bin-edit").addEventListener("click", () => { if (binRows[binIndex]) openCover(binRows[binIndex]); });
+binViewport.addEventListener("keydown", event => {
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    event.preventDefault();
+    stepBin(event.key === "ArrowRight" ? 1 : -1);
+  } else if (binRows.length && (event.key === "Home" || event.key === "End")) {
+    event.preventDefault();
+    binIndex = event.key === "Home" ? 0 : binRows.length-1;
+    renderBin();
+  }
+});
+binViewport.addEventListener("pointerdown", event => {
+  if (binRows.length < 2 || !event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
+  gesture = {id:event.pointerId,x:event.clientX,y:event.clientY,delta:0,horizontal:false};
+  binViewport.setPointerCapture(event.pointerId);
+});
+binViewport.addEventListener("pointermove", event => {
+  if (gesture?.id !== event.pointerId) return;
+  const delta=event.clientX-gesture.x, vertical=event.clientY-gesture.y;
+  if (!gesture.horizontal && Math.abs(delta)>10 && Math.abs(delta)>Math.abs(vertical)) gesture.horizontal=true;
+  if (!gesture.horizontal) return;
+  gesture.delta=delta;
+  binViewport.style.setProperty("--drag", Math.min(42,Math.max(-42,delta/3))+"px");
+});
+function endGesture(event,complete) {
+  if (gesture?.id !== event.pointerId) return;
+  const drag = gesture;
+  gesture=undefined;
+  binViewport.style.removeProperty("--drag");
+  if (complete && drag.horizontal && Math.abs(drag.delta)>=30) stepBin(drag.delta<0?1:-1);
+}
+binViewport.addEventListener("pointerup", event => endGesture(event,true));
+binViewport.addEventListener("pointercancel", event => endGesture(event,false));
+binViewport.addEventListener("lostpointercapture", event => endGesture(event,false));
 
 async function load() {
   library = await request();
@@ -131,6 +233,7 @@ async function mutate(action) {
 $("show-wishlist").addEventListener("click", () => select(false));
 $("show-collection").addEventListener("click", () => select(true));
 $("open-shelf").addEventListener("click", () => select(true));
+$("layout-bin").addEventListener("click", () => setLayout("bin"));
 $("layout-shelf").addEventListener("click", () => setLayout("shelf"));
 $("layout-archive").addEventListener("click", () => setLayout("archive"));
 $("shelf-more").addEventListener("click", () => { visibleCovers += 36; render(); });
