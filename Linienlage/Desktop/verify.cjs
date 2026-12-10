@@ -23,7 +23,7 @@ async function verify() {
     await boot.arrayBuffer();
     const framework=join(process.argv[2],'wwwroot','_framework');
     const dataFiles=readdirSync(framework).filter(file=>file.endsWith('.dat'));
-    assert.ok(dataFiles.length,'The browser's ICU data must ship with the app.');
+    assert.ok(dataFiles.length,"The browser ICU data must ship with the app.");
     for(const file of dataFiles) {
       const result=await get('/_framework/'+file);
       assert.equal(result.status,200);
