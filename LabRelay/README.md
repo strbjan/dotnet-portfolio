@@ -74,6 +74,8 @@ python3 scripts/make_transport_demo.py
 python3 scripts/render_walkthrough.py /tmp/labrelay-trace.json docs/walkthrough.mp4
 ```
 
+To regenerate the portfolio’s two-step comparison, run `python3 scripts/retry_comparison.py /tmp/labrelay-retry.json`. Both sides send the same report and lose the first acknowledgement after the database commit. A test-only append-on-every-delivery receiver leaves two SQLite rows after retry; the actual LabRelay receiver leaves one. The control builds in a temporary directory and is never part of the application or its release packages.
+
 The tests launch fresh local processes on temporary ports with temporary databases. Coverage includes normalization/deduplication, bad references and subjects, newer corrections, concurrent retries, actual receiver process downtime, sender/receiver restart, lost ACK after commit, forced sender termination before ACK, lease recovery, retry exhaustion, operator replay and per-report revision ordering.
 
 | Read | What it shows |
