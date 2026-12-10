@@ -67,7 +67,21 @@ app.whenReady().then(async ()=>{
       [...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Demo öffnen'&&!b.disabled)`);
     await window.webContents.executeJavaScript(`[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Demo öffnen').click()`);
     await until(`[...document.querySelectorAll('button.alert-item')].some(b=>b.textContent.includes('U3: Betriebsstörung'))`);
-    writeFileSync(proof,JSON.stringify({window:true,liveMode:true,networkLines:8,demoSwitch:true})+'\n');
+    const mapNavigation=await window.webContents.executeJavaScript(`(() => {
+      const map=document.querySelector('svg.map'), zoom=document.querySelector('[data-map-zoom="in"]'),
+            reset=document.querySelector('[data-map-zoom="reset"]');
+      const view=()=>map.getAttribute('viewBox').split(/\\s+/).map(Number);
+      const initial=view();
+      zoom.click(); zoom.click();
+      const larger=view();
+      map.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
+      const shifted=view();
+      reset.click();
+      return larger[2]<initial[2] && shifted[0]>larger[0] && shifted[2]===larger[2]
+        && view().every((value,i)=>value===initial[i]);
+    })()`);
+    if(!mapNavigation)throw new Error('Kartenzoom, Verschieben oder Zurücksetzen fehlgeschlagen.');
+    writeFileSync(proof,JSON.stringify({window:true,liveMode:true,networkLines:8,demoSwitch:true,mapNavigation:true})+'\n');
     app.quit();
   }
 }).catch(error=>{

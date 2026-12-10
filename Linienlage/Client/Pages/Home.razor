@@ -17,14 +17,19 @@
 </header>
 <section class="intro">
   <div><p class="kicker">WIENER NETZ / LAGEBILD</p><h1>Was fährt. Was sich ändert.</h1><p>Linien im Blick, Meldungen im Kontext. Wähle eine Station oder markiere deinen Weg.</p></div>
-  <div class="clock"><span>DATENSTAND</span><strong>@(demo?"Vorgeführter Vorfall":Time(alerts.FetchedAt))</strong><small>@(demo?"Alle Meldungen und Abfahrten in dieser Ansicht sind Beispiele.":alerts.Note??(desktop?"Wiener Linien · Aktualisierung jede Minute":"Echtzeitmeldungen der Wiener Linien"))</small></div>
+  <div class="clock"><span>DATENSTAND</span><strong>@(demo?"Vorgeführter Vorfall":Time(alerts.FetchedAt))</strong><small>@(demo?"Alle Meldungen und Abfahrten in dieser Ansicht sind Beispiele.":alerts.Note??(liveEnabled?"Wiener Linien · Aktualisierung jede Minute":"Echtzeitmeldungen der Wiener Linien"))</small></div>
 </section>
 @if (network is null) { <p class="pending" role="status">@startup</p> }
 else
 {
 <div class="workspace">
-  <section class="panel map-panel">
-    <div class="bar"><div><p class="kicker">NETZKARTE</p><h2>Wien auf einen Blick</h2></div><div class="zooms"><button class="outline" @onclick="ZoomOut" aria-label="Karte verkleinern">−</button><button class="outline" @onclick="ResetZoom">Übersicht</button><button class="outline" @onclick="ZoomIn" aria-label="Karte vergrößern">+</button></div></div>
+  <section class="panel map-panel" @ref="mapPanel">
+    <div class="bar"><div><p class="kicker">NETZKARTE</p><h2>Wien auf einen Blick</h2></div><div class="zooms" role="group" aria-label="Kartenzoom">
+      <button class="outline" type="button" data-map-zoom="out" aria-label="Karte verkleinern">−</button>
+      <button class="outline" type="button" data-map-zoom="reset" title="Karte zurücksetzen">Übersicht</button>
+      <button class="outline" type="button" data-map-zoom="in" aria-label="Karte vergrößern">+</button>
+      <span class="map-zoom-level" aria-live="polite">100 %</span>
+    </div></div>
     <div class="line-filter" aria-label="Linienfilter">
       <button class="all" aria-pressed="@(lineFilter is null? "true" : "false")" @onclick="()=>Filter(null)">Alle Linien</button>
       @foreach(var line in network.Lines) { <button class="route-pill" style="@($"--route:{line.Color}")" aria-pressed="@(lineFilter==line.Id? "true" : "false")" @onclick="()=>Filter(line.Id)">@line.Id</button> }
@@ -33,7 +38,8 @@ else
       </button>
     </div>
     <div class="map-frame">
-      <svg class="map" viewBox="@ViewBox" aria-label="Geografischer Ausschnitt mit ausgewählten Linien und Stationen">
+      <svg class="map" viewBox="75 197 727 661" tabindex="0" aria-label="Geografischer Ausschnitt mit ausgewählten Linien und Stationen" aria-describedby="map-controls-hint">
+        <desc id="map-controls-hint">Karte ziehen oder mit den Pfeiltasten verschieben. Mit Plus und Minus zoomen, mit Pos1 zurück zur Übersicht.</desc>
         <defs><pattern id="tiles" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" fill="none" stroke="#2c3b38" stroke-width=".65"/></pattern></defs>
         <rect x="0" y="0" width="1000" height="1100" fill="#152420"/>
         @if (showStreets)
@@ -134,7 +140,8 @@ else
 @code {
     private Network? network;
     private Station? Selected=>network?.Stations.FirstOrDefault(s=>s.Id==selectedId);
-    private record Settings(bool Live,bool Desktop);
+    private record Settings(bool Live,bool Desktop,string? ApiBase);
+    private Uri? hostedApi;
     private readonly CancellationTokenSource lifetime=new();
     private bool liveEnabled,desktop,demo=true,busy;
     private bool showStreets=true;
@@ -145,10 +152,10 @@ else
     private string? lineFilter;
     private int selectedId=60201320;
     private string commuteLine="U3";
-    private int from,to,zoom;
+    private int from,to;
+    private ElementReference mapPanel;
+    private bool mapReady;
     private SavedRoute[] watches=[];
-    private string ViewBox=>zoom==0?"75 197 727 661":
-        string.Create(CultureInfo.InvariantCulture,$"{Math.Clamp((Selected?.Point[0]??430)-220,73,355)} {Math.Clamp((Selected?.Point[1]??520)-200,195,452)} 450 408");
     private Station[] CommuteStations=>network?.Stations.Where(x=>x.Lines.Contains(commuteLine)).OrderBy(x=>x.Name).ToArray()??[];
     private Alert[] FilteredAlerts=>alerts.Items.Where(a=>lineFilter is null||Impact.ReferencesLine(a,lineFilter)).ToArray();
 
@@ -164,11 +171,19 @@ else
             {
                 var config=await Http.GetFromJsonAsync<Settings>("api/config");
                 liveEnabled=config?.Live==true;desktop=config?.Desktop==true;
+                if(config?.ApiBase is { } api)
+                {
+                    if(Uri.TryCreate(api,UriKind.Absolute,out var endpoint)&&
+                        endpoint.Scheme=="https"&&endpoint.Host=="linienlage-live-feed.aloftlotus16.chatgpt.site"&&
+                        endpoint.IsDefaultPort&&endpoint.UserInfo.Length==0&&endpoint.AbsolutePath=="/"&&
+                        endpoint.Query.Length==0&&endpoint.Fragment.Length==0)hostedApi=endpoint;
+                    else liveEnabled=false;
+                }
             }
             catch(HttpRequestException){}
             demo=!liveEnabled;
             if(demo) LoadDemo(); else await Refresh();
-            if(desktop)_=RefreshPeriodically(lifetime.Token);
+            if(liveEnabled)_=RefreshPeriodically(lifetime.Token);
             try
             {
                 watches=desktop?await Http.GetFromJsonAsync<SavedRoute[]>("api/desktop/routes")??[]:
@@ -179,6 +194,13 @@ else
         catch(Exception ex) when(ex is HttpRequestException or System.Text.Json.JsonException or InvalidDataException)
         { startup="Die Netzkarte konnte nicht geladen werden. Bitte lade die Seite neu."; }
     }
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if(mapReady||network is null)return;
+        mapReady=true;
+        await JS.InvokeVoidAsync("linienlageMap.initialize",mapPanel);
+    }
+
     private void Filter(string? id){lineFilter=id;if(active is not null&&id is not null&&!Impact.ReferencesLine(active,id))active=null;}
     private async Task PickAlert(Alert item)
     {
@@ -192,9 +214,6 @@ else
         active is null?"":Impact.ReferencesLine(active,l)?"affected":"quiet";
     private static string Num(double n)=>n.ToString("0.#",CultureInfo.InvariantCulture);
     private static string Path(double[][] points)=>string.Join(" ",points.Select(p=>Num(p[0])+","+Num(p[1])));
-    private void ZoomOut()=>zoom=0;
-    private void ResetZoom()=>zoom=0;
-    private void ZoomIn()=>zoom=1;
     private async Task StationChanged(ChangeEventArgs e){if(int.TryParse(e.Value?.ToString(),out var id))await Select(id);}
     private async Task Select(int id)
     {
@@ -227,6 +246,7 @@ else
         busy=true;
         try
         {
+            if(alerts.Status=="demo")alerts=new("loading",null,[]);
             alerts=await Get<Alert>("api/alerts");
             if(active is not null)active=alerts.Items.FirstOrDefault(a=>a.Id==active.Id);
             // Separate provider calls so that the gateway can respect its minimum spacing.
@@ -244,7 +264,7 @@ else
     private async Task<Feed<T>> Get<T>(string uri)
     {
         using var max=new CancellationTokenSource(TimeSpan.FromSeconds(12));
-        try {return await Http.GetFromJsonAsync<Feed<T>>(uri,max.Token)??new("unavailable",null,[]);}
+        try {return await Http.GetFromJsonAsync<Feed<T>>(hostedApi is null?uri:new Uri(hostedApi,uri).AbsoluteUri,max.Token)??new("unavailable",null,[]);}
         catch(Exception e) when(e is HttpRequestException or System.Text.Json.JsonException or OperationCanceledException)
         {return new("unavailable",null,[],"Die Verbindung konnte nicht bestätigt werden. Bitte aktualisieren.");}
     }

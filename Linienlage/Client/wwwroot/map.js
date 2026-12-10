@@ -1,0 +1,117 @@
+(() => {
+  'use strict';
+  const base = { x: 75, y: 197, w: 727, h: 661 };
+  const extent = { x: 32, y: 154, right: 845, bottom: 903 };
+  const scales = [1, 1.25, 1.6, 2, 2.5, 3.2];
+  const initialized = new WeakSet();
+  const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
+
+  function initialize(panel) {
+    if (!panel || initialized.has(panel)) return;
+    const map = panel.querySelector('svg.map');
+    const plus = panel.querySelector('[data-map-zoom="in"]');
+    const minus = panel.querySelector('[data-map-zoom="out"]');
+    const reset = panel.querySelector('[data-map-zoom="reset"]');
+    const indicator = panel.querySelector('.map-zoom-level');
+    if (!map || !plus || !minus || !reset || !indicator) return;
+    initialized.add(panel);
+    let box = { ...base };
+    let zoom = 0;
+    let drag;
+    let blockClickUntil = 0;
+
+    function draw() {
+      box.x = clamp(box.x, extent.x, extent.right - box.w);
+      box.y = clamp(box.y, extent.y, extent.bottom - box.h);
+      map.setAttribute('viewBox', [box.x, box.y, box.w, box.h].map(n => n.toFixed(3)).join(' '));
+      plus.disabled = zoom >= scales.length - 1;
+      minus.disabled = zoom <= 0;
+      indicator.textContent = Math.round(scales[zoom] * 100) + ' %';
+    }
+
+    function change(amount) {
+      const next = clamp(zoom + amount, 0, scales.length - 1);
+      if (next === zoom) return;
+      const w = base.w / scales[next], h = base.h / scales[next];
+      box = { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h };
+      zoom = next;
+      draw();
+    }
+
+    function overview() {
+      box = { ...base };
+      zoom = 0;
+      draw();
+    }
+
+    plus.addEventListener('click', () => change(1));
+    minus.addEventListener('click', () => change(-1));
+    reset.addEventListener('click', overview);
+    map.addEventListener('keydown', event => {
+      if (event.target !== map || event.ctrlKey || event.metaKey || event.altKey) return;
+      const hop = box.w * 0.1;
+      switch (event.key) {
+        case '+': case '=': change(1); break;
+        case '-': change(-1); break;
+        case 'Home': case '0': overview(); break;
+        case 'ArrowLeft': box.x -= hop; draw(); break;
+        case 'ArrowRight': box.x += hop; draw(); break;
+        case 'ArrowUp': box.y -= hop; draw(); break;
+        case 'ArrowDown': box.y += hop; draw(); break;
+        default: return;
+      }
+      event.preventDefault();
+    });
+
+    map.addEventListener('pointerdown', event => {
+      if (!event.isPrimary || event.button !== 0 || drag) return;
+      const rect = map.getBoundingClientRect();
+      const pixelScale = Math.min(rect.width / box.w, rect.height / box.h);
+      if (!Number.isFinite(pixelScale) || pixelScale <= 0) return;
+      blockClickUntil = 0;
+      drag = { id: event.pointerId, px: event.clientX, py: event.clientY,
+        x: box.x, y: box.y, pixelScale, moving: false };
+      if (event.pointerType === 'mouse') map.focus({ preventScroll: true });
+    });
+    map.addEventListener('pointermove', event => {
+      if (drag?.id !== event.pointerId) return;
+      const dx = event.clientX - drag.px, dy = event.clientY - drag.py;
+      if (!drag.moving) {
+        if (dx ** 2 + dy ** 2 < 36) return;
+        drag.moving = true;
+        map.setPointerCapture(event.pointerId);
+        map.classList.add('is-panning');
+      }
+      box.x = drag.x - dx / drag.pixelScale;
+      box.y = drag.y - dy / drag.pixelScale;
+      draw();
+    });
+    function end(event) {
+      if (drag?.id !== event.pointerId) return;
+      if (drag.moving) blockClickUntil = performance.now() + 450;
+      drag = undefined;
+      map.classList.remove('is-panning');
+      if (map.hasPointerCapture(event.pointerId)) map.releasePointerCapture(event.pointerId);
+    }
+    map.addEventListener('pointerup', end);
+    map.addEventListener('pointercancel', end);
+    map.addEventListener('lostpointercapture', event => {
+      // Moving capture from a touched station to the SVG bubbles the station's
+      // lostpointercapture event. Only the SVG losing its own capture ends a drag.
+      if (event.target === map) end(event);
+    });
+    map.addEventListener('pointerleave', event => {
+      if (drag?.id === event.pointerId && !drag.moving) end(event);
+    });
+    map.addEventListener('click', event => {
+      if (event.detail === 0 || performance.now() > blockClickUntil) return;
+      blockClickUntil = 0;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+
+    draw();
+  }
+
+  window.linienlageMap = { initialize };
+})();

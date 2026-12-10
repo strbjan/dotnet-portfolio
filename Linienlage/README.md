@@ -8,15 +8,15 @@ Störungsmeldungen der Wiener Linien.
 
 | System | Download |
 | --- | --- |
-| macOS 14+ · Apple Silicon | [DMG](https://github.com/strbjan/dotnet-portfolio/releases/download/linienlage-desktop-v1.0.0/Linienlage-Wien-macOS-AppleSilicon.dmg) |
-| macOS 14+ · Intel | [DMG](https://github.com/strbjan/dotnet-portfolio/releases/download/linienlage-desktop-v1.0.0/Linienlage-Wien-macOS-Intel.dmg) |
-| Windows 10/11 · x64 | [ZIP](https://github.com/strbjan/dotnet-portfolio/releases/download/linienlage-desktop-v1.0.0/Linienlage-Wien-Windows-x64.zip) |
+| macOS 14+ · Apple Silicon | [DMG](https://github.com/strbjan/dotnet-portfolio/releases/download/linienlage-desktop-v1.1.0/Linienlage-Wien-macOS-AppleSilicon.dmg) |
+| macOS 14+ · Intel | [DMG](https://github.com/strbjan/dotnet-portfolio/releases/download/linienlage-desktop-v1.1.0/Linienlage-Wien-macOS-Intel.dmg) |
+| Windows 10/11 · x64 | [ZIP](https://github.com/strbjan/dotnet-portfolio/releases/download/linienlage-desktop-v1.1.0/Linienlage-Wien-Windows-x64.zip) |
 
 **Mac:** DMG öffnen und Linienlage Wien in Programme ziehen. Die App ist
 ad-hoc signiert, nicht notarisiert. **Windows:** ZIP vollständig entpacken
 und `LinienlageWien.exe` öffnen. Die Windows-Ausgabe ist unsigniert. Das
 Betriebssystem kann beim ersten Start deshalb warnen. Prüfsummen stehen im
-[Release](https://github.com/strbjan/dotnet-portfolio/releases/tag/linienlage-desktop-v1.0.0).
+[Release](https://github.com/strbjan/dotnet-portfolio/releases/tag/linienlage-desktop-v1.1.0).
 Bei firmeneigenen Geräten bitte die Sicherheitsvorgaben beachten.
 
 Kein Browserfenster, kein Konto, keine separate .NET-Installation. Die App
@@ -25,10 +25,8 @@ offen ist. Ohne Internet bleibt die Karte nutzbar und die letzte verfügbare
 Abfrage wird als alt markiert, sofern sie noch nicht abgelaufen ist.
 Gespeicherte Wege bleiben lokal in der App.
 
-**[Öffentliche Browser-Demo](https://linienlage-wien.aloftlotus16.chatgpt.site)**:
-Die auffälligen Fälle und Abfahrtsbeispiele im Browser sind simuliert, die
-Netzkarte stammt aus dem offiziellen Fahrplan. Die Web-Demo benötigt kein
-Login und keine Installation.
+**[Öffentliche Web-Version](https://linienlage-wien.aloftlotus16.chatgpt.site)**:
+Öffnet standardmäßig mit echten Abfahrten und Meldungen. „Demo öffnen“ schaltet ausdrücklich auf Beispieldaten. Kein Login und keine Installation erforderlich. Die Karte lässt sich mit Maus, Touch oder Pfeiltasten verschieben und in sechs Stufen zoomen; „Übersicht“ setzt die Ansicht zurück.
 
 ## Run
 

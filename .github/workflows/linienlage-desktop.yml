@@ -68,8 +68,8 @@ jobs:
           test -f Linienlage-Wien-macOS-Intel.dmg
           test -f Linienlage-Wien-Windows-x64.zip
           sha256sum *.dmg *.zip > SHA256SUMS.txt
-          tag=linienlage-desktop-v1.0.0
+          tag=linienlage-desktop-v1.1.0
           if gh release view "$tag" > /dev/null 2>&1; then exit 0; fi
           gh release create "$tag" *.dmg *.zip SHA256SUMS.txt --target "$GITHUB_SHA" \
-            --title "Linienlage Wien Desktop 1.0.0" \
-            --notes "Die Desktop-Version startet mit echten Daten der Wiener Linien, sofern die öffentliche API erreichbar ist. Die Anwendung, das lokale .NET-Backend und der Browser-Renderer sind enthalten. Mac: DMG öffnen und App in Programme ziehen (ad-hoc signiert, nicht notarisiert). Windows: ZIP vollständig extrahieren, LinienlageWien.exe öffnen (nicht signiert)."
+            --title "Linienlage Wien Desktop 1.1.0" \
+            --notes "Die Desktop-Version startet mit echten Daten der Wiener Linien, sofern die öffentliche API erreichbar ist. Neu: Karte frei verschieben, sechs Zoomstufen und Übersicht zurücksetzen. Die Anwendung, das lokale .NET-Backend und der Browser-Renderer sind enthalten. Mac: DMG öffnen und App in Programme ziehen (ad-hoc signiert, nicht notarisiert). Windows: ZIP vollständig extrahieren, LinienlageWien.exe öffnen (nicht signiert)."

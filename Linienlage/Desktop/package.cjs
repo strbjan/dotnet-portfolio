@@ -44,8 +44,8 @@ async function main(){
     quick(process.execPath,[join(__dirname,'verify.cjs'),backendAt]);
     quick(appBinary,[`--verify-ui=${result}`],{stdio:'ignore'});
     const proof=JSON.parse(fs.readFileSync(result,'utf8'));
-    assert.deepEqual(proof,{window:true,liveMode:true,networkLines:8,demoSwitch:true});
-    console.log('Packaged app window, live mode switch and demo verified.');
+    assert.deepEqual(proof,{window:true,liveMode:true,networkLines:8,demoSwitch:true,mapNavigation:true});
+    console.log('Packaged app window, live mode, demo switch and map navigation verified.');
   }
   if(platform==='darwin'){
     const app='Linienlage Wien.app';
