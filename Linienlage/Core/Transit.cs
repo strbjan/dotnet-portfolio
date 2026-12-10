@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace Linienlage.Core;
 
+public sealed record SavedRoute(string Line,int From,int To);
 public sealed record Station(int Id,string Name,double[] Point,string[] Lines);
 public sealed record Route(string Id,string Color,double[][] Points,int[] Stops);
 public sealed record Network(string Date,string Source,string Sha256,Route[] Lines,Station[] Stations);

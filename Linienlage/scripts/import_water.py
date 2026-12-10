@@ -4,7 +4,6 @@ import argparse
 import collections
 import html
 import json
-import math
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import urlopen
@@ -24,11 +23,11 @@ FLOW = {"Donau": ("#294d58", 10), "Neue Donau": ("#3a6570", 3.2),
         "Liesingbach": ("#31565d", 1.2), "Halterbach": ("#31565d", 1.0)}
 # Label placements are cartographic, not point coordinates from the source.
 LABELS = (
-    ("Donau", 16.4150, 48.2077, 42, "major"),
-    ("Neue Donau", 16.3909, 48.2564, 33, ""),
+    ("Donau", 16.4333, 48.2084, 46, "major"),
+    ("Neue Donau", 16.3792, 48.2644, 58, ""),
     ("Alte Donau", 16.4117, 48.2367, 31, ""),
-    ("Donaukanal", 16.4307, 48.1833, 25, ""),
-    ("Donauinsel", 16.4690, 48.1856, 39, "island"),
+    ("Donaukanal", 16.4346, 48.1830, 28, ""),
+    ("Donauinsel", 16.4696, 48.1856, 45, "island"),
     ("Wienfluss", 16.2939, 48.1849, 0, ""),
     ("Liesingbach", 16.4680, 48.1390, 0, ""),
 )

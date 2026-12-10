@@ -49,9 +49,8 @@ Im Live-Modus eine Station für echte Abfahrten auswählen.
   und Meldungsdetails, lokale Wege ohne Konto. Bei nicht vorhandenem Live-Endpunkt
   bleibt der klar gekennzeichnete Vorführmodus aktiv.
 - **Desktop:** Electron zeigt dieselbe Blazor-App im eigenen Fenster und
-  startet das eingebettete, eigenständige ASP.NET-Backend. Ein lokales Protokoll
-  hält den Browser-Speicher stabil, obwohl der interne Port bei jedem Start
-  neu gewählt wird. Die UI hat keinen Node-Zugriff; der Loopback-Port verlangt
+  startet das eingebettete, eigenständige ASP.NET-Backend. Gespeicherte Wege liegen im lokalen App-Profil, auch wenn der interne Port
+  bei jedem Start neu gewählt wird. Die UI hat keinen Node-Zugriff; der Loopback-Port verlangt
   ein zufälliges Sitzungstoken. Der Backend-Prozess wird beim Beenden gestoppt.
 - **Core:** C#-Normalisierung der offiziellen Feed-Antworten, strikte Erkennung
   von Feed-Fehlern und konservativer Vergleich der Meldungen mit gespeicherten

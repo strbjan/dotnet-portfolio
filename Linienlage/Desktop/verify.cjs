@@ -22,6 +22,15 @@ async function verify() {
     const net=await (await get('/data/network.json')).json();
     assert.equal(net.lines.length,8);
     assert.ok(net.stations.some(x=>x.id===60201320));
+    const river=await get('/data/water.svg');
+    assert.match(river.headers.get('content-type'),/svg/);
+    assert.match(await river.text(),/DONAUKANAL/);
+    const line=net.lines.find(x=>x.id==='U3');
+    const watch=[{line:line.id,from:line.stops[0],to:line.stops[2]}];
+    const headers={'X-Linienlage-Session':api.token,'Content-Type':'application/json'};
+    const save=await fetch(origin+'/api/desktop/routes',{method:'PUT',headers,body:JSON.stringify(watch)});
+    assert.equal(save.status,204);
+    assert.deepEqual(await (await get('/api/desktop/routes')).json(),watch);
     assert.equal((await get('/api/departures/123')).status,404);
     assert.equal((await api.forward(new Request('linienlage://example.org/'))).status,404);
     const feed=await (await get('/api/alerts')).json();

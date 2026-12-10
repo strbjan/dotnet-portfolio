@@ -97,7 +97,7 @@ else
   </aside>
 </div>
 <section class="panel commute">
-  <div class="bar"><div><p class="kicker">MEINE WEGE</p><h2>Pendelstrecke merken</h2></div><span class="subtle">Nur in diesem Browser</span></div>
+  <div class="bar"><div><p class="kicker">MEINE WEGE</p><h2>Pendelstrecke merken</h2></div><span class="subtle">@(desktop?"Nur auf diesem Computer":"Nur in diesem Browser")</span></div>
   <p>Wähle zwei Stationen auf derselben Linie. Die App markiert Meldungen mit Stations- oder Linienbezug, berechnet aber keine Ersatzroute.</p>
   <div class="commute-fields">
     <label>Linie <select @bind="commuteLine" @bind:after="ResetEndpoints">@foreach(var r in network.Lines){<option>@r.Id</option>}</select></label>
@@ -125,7 +125,6 @@ else
     private Station? Selected=>network?.Stations.FirstOrDefault(s=>s.Id==selectedId);
     private record Settings(bool Live,bool Desktop);
     private readonly CancellationTokenSource lifetime=new();
-    public sealed record Watch(string Line,int From,int To);
     private bool liveEnabled,desktop,demo=true,busy;
     private string startup="Lade die Netzkarte …",changeStatus="";
     private Feed<Alert> alerts=new("demo",null,[]);
@@ -135,7 +134,7 @@ else
     private int selectedId=60201320;
     private string commuteLine="U3";
     private int from,to,zoom;
-    private Watch[] watches=[];
+    private SavedRoute[] watches=[];
     private string ViewBox=>zoom==0?"75 197 727 661":
         string.Create(CultureInfo.InvariantCulture,$"{Math.Clamp((Selected?.Point[0]??430)-220,73,355)} {Math.Clamp((Selected?.Point[1]??520)-200,195,452)} 450 408");
     private Station[] CommuteStations=>network?.Stations.Where(x=>x.Lines.Contains(commuteLine)).OrderBy(x=>x.Name).ToArray()??[];
@@ -158,7 +157,12 @@ else
             demo=!liveEnabled;
             if(demo) LoadDemo(); else await Refresh();
             if(desktop)_=RefreshPeriodically(lifetime.Token);
-            try {watches=await JS.InvokeAsync<Watch[]>("linienlage.read")??[];} catch(JSException){}
+            try
+            {
+                watches=desktop?await Http.GetFromJsonAsync<SavedRoute[]>("api/desktop/routes")??[]:
+                    await JS.InvokeAsync<SavedRoute[]>("linienlage.read")??[];
+            }
+            catch(Exception e) when(e is JSException or HttpRequestException or System.Text.Json.JsonException){}
         }
         catch(Exception ex) when(ex is HttpRequestException or System.Text.Json.JsonException or InvalidDataException)
         { startup="Die Netzkarte konnte nicht geladen werden. Bitte lade die Seite neu."; }
@@ -254,13 +258,27 @@ else
     private async Task SaveRoute()
     {
         if(from==to||watches.Length>=12||!CommuteStations.Any(s=>s.Id==from)||!CommuteStations.Any(s=>s.Id==to))return;
-        var item=new Watch(commuteLine,from,to);
+        var item=new SavedRoute(commuteLine,from,to);
         if(watches.Contains(item)){changeStatus="Dieser Weg ist schon gespeichert.";return;}
         watches=[..watches,item];await Persist("Weg gespeichert.");
     }
-    private async Task RemoveRoute(Watch w){watches=watches.Where(x=>x!=w).ToArray();await Persist("Weg entfernt.");}
-    private async Task Persist(string status){try{await JS.InvokeVoidAsync("linienlage.write",(object)watches);changeStatus=status;}catch(JSException){changeStatus="Speichern im Browser nicht möglich.";}}
-    private string WatchLabel(Watch w,Station a,Station b)
+    private async Task RemoveRoute(SavedRoute w){watches=watches.Where(x=>x!=w).ToArray();await Persist("Weg entfernt.");}
+    private async Task Persist(string status)
+    {
+        try
+        {
+            if(desktop)
+            {
+                using var result=await Http.PutAsJsonAsync("api/desktop/routes",watches);
+                result.EnsureSuccessStatusCode();
+            }
+            else await JS.InvokeVoidAsync("linienlage.write",(object)watches);
+            changeStatus=status;
+        }
+        catch(Exception e) when(e is JSException or HttpRequestException)
+        {changeStatus="Lokales Speichern war nicht möglich.";}
+    }
+    private string WatchLabel(SavedRoute w,Station a,Station b)
     {
         if(alerts.Status=="unavailable")return "Nicht prüfbar · Meldungsfeed nicht verfügbar";
         if(alerts.Items.Any(x=>Impact.ReferencesStation(x,a)||Impact.ReferencesStation(x,b)))return "Station gemeldet";

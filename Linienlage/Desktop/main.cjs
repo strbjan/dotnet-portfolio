@@ -1,10 +1,9 @@
-const {app,BrowserWindow,dialog,protocol,session,shell}=require('electron');
+const {app,BrowserWindow,dialog,session,shell}=require('electron');
 const {join,resolve}=require('node:path');
 const {existsSync,mkdtempSync,writeFileSync}=require('node:fs');
 const {tmpdir}=require('node:os');
 const {startBackend}=require('./host.cjs');
 
-const HOME='linienlage://app/';
 const allowedSources=new Set([
   'https://www.data.gv.at/katalog/dataset/cfba4373-a654-3e0b-80f8-348738169f95',
   'https://www.data.gv.at/datasets/ac4c2ac5-6be4-4471-bbf4-f09228f5db04?locale=de',
@@ -15,7 +14,6 @@ const proofArg=process.argv.find(a=>a.startsWith('--verify-ui='));
 const proof=proofArg?resolve(proofArg.slice('--verify-ui='.length)):null;
 app.setName('Linienlage Wien');
 if(proof)app.setPath('userData',mkdtempSync(join(tmpdir(),'linienlage-ui-test-')));
-protocol.registerSchemesAsPrivileged([{scheme:'linienlage',privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:true}}]);
 let backend, closing=false, window;
 if(!app.requestSingleInstanceLock())app.quit();
 app.on('second-instance',()=>{if(window&&!window.isDestroyed()){if(window.isMinimized())window.restore();window.focus();}});
@@ -28,8 +26,12 @@ app.whenReady().then(async ()=>{
   const backendDir=app.isPackaged?packaged:join(__dirname,'.build','backend');
   if(!existsSync(backendDir))throw new Error('Das App-Paket enthält keinen lokalen Linienlage-Dienst.');
   backend=startBackend(backendDir,join(app.getPath('userData'),'live-cache'));
-  await backend.ready;
-  await protocol.handle('linienlage',request=>backend.forward(request).catch(()=>new Response('Lokaler Dienst nicht erreichbar',{status:503})));
+  const origin=await backend.ready;
+  const HOME=origin+'/';
+  session.defaultSession.webRequest.onBeforeSendHeaders({urls:['http://127.0.0.1/*']},({url,requestHeaders},reply)=>{
+    if(new URL(url).origin===origin) requestHeaders['X-Linienlage-Session']=backend.token;
+    reply({requestHeaders});
+  });
   session.defaultSession.setPermissionRequestHandler((_wc,_permission,answer)=>answer(false));
   session.defaultSession.setPermissionCheckHandler(()=>false);
   window=new BrowserWindow({title:'Linienlage Wien',width:1360,height:940,minWidth:650,minHeight:520,
@@ -41,16 +43,21 @@ app.whenReady().then(async ()=>{
     if(url!==HOME){e.preventDefault();externally(url);}
   });
   window.webContents.on('will-attach-webview',e=>e.preventDefault());
+  const logs=[];
+  if(proof)window.webContents.on('console-message',(_event,entry)=>{
+    if(entry?.message)logs.push(String(entry.message).slice(0,250));
+  });
   if(!proof)window.once('ready-to-show',()=>window.show());
   await window.loadURL(HOME);
   if(proof) {
     const until=async (expr)=>{
-      const expires=Date.now()+25000;
+      const expires=Date.now()+40000;
       do {
         if(await window.webContents.executeJavaScript(expr))return;
         await new Promise(done=>setTimeout(done,150));
       } while(Date.now()<expires);
-      throw new Error('Das verpackte App-Fenster wurde nicht vollständig geladen.');
+      const state=await window.webContents.executeJavaScript(`({heading:document.querySelector('h1')?.textContent,mode:document.querySelector('.mode')?.textContent,text:document.body.innerText.slice(0,140)})`);
+      throw new Error('Startprüfung fehlgeschlagen: '+JSON.stringify({state,logs:logs.slice(-6)}));
     };
     await until(`document.querySelectorAll('svg.map .track').length===8 &&
       [...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Demo öffnen'&&!b.disabled)`);

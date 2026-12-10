@@ -252,11 +252,11 @@
 <path d="M434.3,308.7L409.6,264.7L399.3,244L379.5,211.6L377.4,207L375.9,200.2L371.9,192.9L371,192.8L375.2,204L370.4,195.8L354,161.5L339.7,134.4L337.8,132.1L334.5,133.9L333.5,134.5L334.6,137.6L346.6,159.3L365.3,198.2L381.1,225.4L383.2,227.7L385.2,232.6L390.7,240.4L430.6,314.5L456.1,353.7L468,377.7L476.6,390.4L497,414.7L503.1,419.3L527.5,449.1L549,471.2L560.9,480.3L573.8,494L576.3,495.5L576.9,497.2L593.8,514.6L596,518.7L598,518.4L601.1,522.8L599,522L596.2,519L598.3,522.2L605.2,526.4L610.5,533L626.5,549.4L624.7,550L618.9,543.2L617.4,542.6L623.4,550.2L626.2,552.5L632.4,554.8L635.9,557.6L752.2,673.8L766,685.8L780.4,696.4L783.7,691L768.5,680.1L745.6,659L621.4,536L561.9,471.9L558,468.3L556.8,468.8L558.8,470.7L558,470.3L548.5,462.1L536.2,448.6L537.1,447.8L536.8,446.8L534.9,448L516.7,426.9L503.2,409.3L502.5,409.8L495.4,398.8L491.8,394.2L488.8,392L488.5,388.9L484.6,383.5L483.3,383.1L482.5,384.2L484.9,389.4L486.5,389.5L486.4,390.6L483.4,389.4L477.4,381.9L471.1,371.1L468,362.1L465.3,358.8L467.1,362.1L434.3,308.7Z"/>
 </g>
 <g font-family="system-ui,sans-serif" font-weight="650" font-size="8.6" letter-spacing="1" paint-order="stroke" stroke="#152420" stroke-width="2.1" stroke-linejoin="round">
-<text x="518" y="510" fill="#9bc1c0" font-size="11.5" transform="rotate(42 518 510)">DONAU</text>
-<text x="452.4" y="307.9" fill="#81a6a7" font-size="8.9" transform="rotate(33 452.4 307.9)">NEUE DONAU</text>
+<text x="567.8" y="507.1" fill="#9bc1c0" font-size="11.5" transform="rotate(46 567.8 507.1)">DONAU</text>
+<text x="420.6" y="274.7" fill="#81a6a7" font-size="8.9" transform="rotate(58 420.6 274.7)">NEUE DONAU</text>
 <text x="509" y="389.7" fill="#81a6a7" font-size="8.9" transform="rotate(31 509 389.7)">ALTE DONAU</text>
-<text x="560.7" y="611.3" fill="#81a6a7" font-size="8.9" transform="rotate(25 560.7 611.3)">DONAUKANAL</text>
-<text x="664.9" y="601.8" fill="#78958a" font-size="8.9" transform="rotate(39 664.9 601.8)">DONAUINSEL</text>
+<text x="571.3" y="612.6" fill="#81a6a7" font-size="8.9" transform="rotate(28 571.3 612.6)">DONAUKANAL</text>
+<text x="666.5" y="601.8" fill="#78958a" font-size="8.9" transform="rotate(45 666.5 601.8)">DONAUINSEL</text>
 <text x="188.6" y="604.7" fill="#81a6a7" font-size="8.9" transform="rotate(0 188.6 604.7)">WIENFLUSS</text>
 <text x="662.2" y="795.1" fill="#81a6a7" font-size="8.9" transform="rotate(0 662.2 795.1)">LIESINGBACH</text>
 </g>

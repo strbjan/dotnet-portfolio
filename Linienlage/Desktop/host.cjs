@@ -63,6 +63,6 @@ function startBackend(backendDir,dataDir) {
     return new Response(nativeRequest.method==='HEAD'||[204,304].includes(response.status)?null:response.body,
       {status:response.status,headers});
   }
-  return {ready,forward,stop,child};
+  return {ready,token,forward,stop,child};
 }
 module.exports={startBackend};

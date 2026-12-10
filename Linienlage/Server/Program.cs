@@ -42,6 +42,11 @@ if(desktopMode)
         }
         await next(context);
     });
+    app.Use(async (context,next)=>
+    {
+        context.Response.Headers["Content-Security-Policy"]="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; form-action 'none'";
+        await next(context);
+    });
     app.Lifetime.ApplicationStarted.Register(() =>
     {
         // The launcher owns stdin; EOF also shuts down the backend if the window crashes.
@@ -77,4 +82,19 @@ app.MapGet("/api/alerts",(FeedService feeds,CancellationToken cancel)=>
 app.MapGet("/api/departures/{station:int}",async (int station,FeedService feeds,CancellationToken cancel)=>
     stations.Contains(station) ? Results.Ok(await feeds.FetchAsync("dep:"+station,$"monitor?diva={station}",
         WienerLinien.Departures,cancel)) : Results.NotFound());
+if(desktopMode)
+{
+    var preferences=new RoutePreferences(Path.Combine(Path.GetDirectoryName(path)!,"routes.json"),catalogue);
+    app.MapGet("/api/desktop/routes",()=>preferences.Read());
+    app.MapPut("/api/desktop/routes",async (HttpRequest request,CancellationToken cancel)=>
+    {
+        if(request.ContentLength is >8192 || !request.HasJsonContentType())return Results.BadRequest();
+        try
+        {
+            var routes=await request.ReadFromJsonAsync<SavedRoute[]>(cancel);
+            return routes is not null&&preferences.Save(routes)?Results.NoContent():Results.BadRequest();
+        }
+        catch(JsonException){return Results.BadRequest();}
+    });
+}
 app.Run();
