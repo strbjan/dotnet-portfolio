@@ -77,6 +77,19 @@ PLIST
 plutil -lint "$build/Contents/Info.plist"
 xcrun swiftc -O -target "$swift_arch-apple-macosx13.0" -framework AppKit -framework WebKit \
   "$script_dir/Launcher.swift" -o "$build/Contents/MacOS/PortfolioLauncher"
+if [[ "$project" == ApplyDesk ]]; then
+  iconset="$scratch/ApplyDesk.iconset"
+  mkdir "$iconset"
+  xcrun swift "$script_dir/ApplyDeskIcon.swift" "$scratch/icon.png"
+  for size in 16 32 128 256 512; do
+    sips -z "$size" "$size" "$scratch/icon.png" --out "$iconset/icon_${size}x${size}.png" >/dev/null
+    double=$((size*2))
+    sips -z "$double" "$double" "$scratch/icon.png" --out "$iconset/icon_${size}x${size}@2x.png" >/dev/null
+  done
+  iconutil -c icns "$iconset" -o "$build/Contents/Resources/ApplyDesk.icns"
+  /usr/libexec/PlistBuddy -c 'Add :CFBundleIconFile string ApplyDesk.icns' "$build/Contents/Info.plist"
+  /usr/libexec/PlistBuddy -c 'Set :CFBundleShortVersionString 1.1' "$build/Contents/Info.plist"
+fi
 # Runtime native libraries and the backend host must themselves be executable on
 # Apple Silicon, even though the app bundle stores them inside Resources.
 while IFS= read -r -d '' candidate; do
