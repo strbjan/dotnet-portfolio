@@ -180,3 +180,18 @@ manuelle Felder werden nicht überschrieben. Gelöschte oder falsche IDs
 erzeugen keine Bewerbungen. Fehlen die nötigen Fakten zur Stelle, bleibt
 sie unbewertet. Niemals diese privaten Dateien ins öffentliche Repo legen.
 Test mit ausschließlich fiktiven Daten: `python3 tests/ratings.py`.
+
+### Sofortanalyse ohne Cloud oder Account
+
+Im Tab **Neue Stellen** das lokale Profil mit Kenntnissen und Wunschorten
+hinterlegen, dann bei einer gemerkten Stelle **Jetzt analysieren** wählen.
+Für unterstützte Einzelinserate auf karriere.at und DEVjobs.at versucht die App
+einen direkten Abruf. Wenn ein Portal den Abruf nicht zulässt oder keine
+maschinell lesbare Jobbeschreibung liefert, können Aufgaben und Anforderungen
+eingefügt werden. Der Text und das Profil werden nicht an einen KI-Dienst
+übermittelt. Der Regeln-Abgleich markiert erkannte Überschneidungen und offene
+Punkte und ist keine Zusage- oder Einladungsprognose. Persönliche Bewertungen
+bleiben separat und werden durch die Sofortanalyse nicht überschrieben.
+
+`python3 ApplyDesk/tests/instant.py` prüft die Sofortanalyse über die lokale
+HTTP-Schnittstelle mit einem fiktiven Inserat in einem temporären Board.

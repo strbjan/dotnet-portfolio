@@ -153,3 +153,10 @@ textarea { resize: vertical }
 .rating-bar strong { display:block; font-size:.875rem; color:#2e5345; }
 .rating-bar p { font-size:.8125rem; color:#405c50; }
 .rating-bar button { min-height:38px; }
+
+.instant-profile { padding: 12px 20px; border-bottom: 1px solid var(--line); }
+.instant-profile summary { cursor: pointer; font-weight: 650; color: #2e5345; }
+.instant-profile form, #instant-fallback-form { display: grid; gap: 12px; }
+.instant-profile form { max-width: 650px; margin-top: 12px; }
+.instant-profile label, #instant-fallback label { display: grid; gap: 5px; }
+#instant-fallback { width: min(680px, calc(100vw - 32px)); padding: 24px; }

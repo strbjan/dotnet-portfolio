@@ -6,6 +6,7 @@ var builder = WebApplication.CreateBuilder(args);
 var root = builder.Configuration["ApplyDesk:DataDir"] ??
     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ApplyDesk");
 builder.Services.AddSingleton(new BoardStore(root));
+builder.Services.AddSingleton(new InstantFit(root));
 builder.Services.AddSingleton(sp => new InboxSync(root, sp.GetRequiredService<BoardStore>(),
     sp.GetRequiredService<ILogger<InboxSync>>()));
 builder.Services.AddHostedService(sp => sp.GetRequiredService<InboxSync>());
@@ -49,6 +50,34 @@ app.MapGet("/api/sync/status", (InboxSync inbox) => inbox.Read());
 app.MapPost("/api/sync/check", (InboxSync inbox, CancellationToken token) => inbox.CheckAsync(token));
 app.MapGet("/api/ratings/status", (RatingSync ratings) => ratings.State());
 app.MapPost("/api/ratings/request", (RatingSync ratings) => ratings.QueueUnassessed());
+app.MapGet("/api/ratings/profile", (InstantFit fit) => fit.Profile());
+app.MapPut("/api/ratings/profile", (FitProfile profile, InstantFit fit) =>
+{
+    try { return Results.Ok(fit.Save(profile)); }
+    catch (FitProblem e) { return Results.BadRequest(new { message = e.Message }); }
+});
+app.MapPost("/api/jobs/{id:guid}/analyze", async (Guid id, FitInput input, BoardStore store, InstantFit fit, CancellationToken token) =>
+{
+    var job = store.Read().FirstOrDefault(j => j.Id == id && j.Status == "saved");
+    if (job is null) return Results.NotFound();
+    if (job.Assessment?.FitStars is not null && job.Assessment.Source != "instant")
+        return Results.Conflict(new { message = "Die persönliche Bewertung bleibt unverändert." });
+    ListingAssessment data;
+    try { data = await fit.Analyze(job, input, token); }
+    catch (FitProblem e) { return Results.BadRequest(new { message = e.Message }); }
+    catch (System.Text.RegularExpressions.RegexMatchTimeoutException) {
+        return Results.BadRequest(new { message = "Der Inseratstext konnte nicht ausgewertet werden." });
+    }
+    var changed = store.Change(rows =>
+    {
+        var i = rows.FindIndex(j => j.Id == id && j.Status == "saved" && j.Url == job.Url && j.Location == job.Location
+            && (j.Assessment?.FitStars is null || j.Assessment.Source == "instant"));
+        if (i < 0) return false;
+        rows[i] = rows[i] with { Assessment = data };
+        return true;
+    });
+    return changed ? Results.Ok(data) : Results.Conflict(new { message = "Die Stelle wurde inzwischen geändert. Bitte neu laden." });
+});
 app.MapPost("/api/jobs", (JobInput input, BoardStore store) =>
 {
     if (Rules.Validate(input) is { } problem) return Results.ValidationProblem(problem);

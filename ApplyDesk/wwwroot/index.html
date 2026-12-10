@@ -64,6 +64,19 @@
         </div>
         <button id="rating-request" class="button secondary" type="button" disabled>Bewertungen anfragen</button>
       </div>
+      <details class="instant-profile" id="instant-profile">
+        <summary>Profil für Sofortanalyse bearbeiten</summary>
+        <form id="instant-profile-form">
+          <label>Kenntnisse und Praxis
+            <textarea name="skills" maxlength="1200" placeholder="z. B. C#, .NET, SQL, Git, Testing" required></textarea>
+          </label>
+          <label>Wunschorte, mit Komma getrennt
+            <input name="locations" maxlength="500" placeholder="z. B. Wien, St. Pölten, Baden">
+          </label>
+          <button class="button secondary" type="submit">Profil lokal speichern</button>
+          <p id="instant-profile-status" role="status"></p>
+        </form>
+      </details>
       <div class="discovery-grid">
         <div id="suggestion-list" class="suggestion-list" aria-label="Stellenvorschläge"></div>
         <article class="suggestion-detail" id="suggestion-detail" aria-label="Stellendetails" tabindex="-1"></article>
@@ -113,6 +126,19 @@
       <div class="actions">
         <button id="remove" class="button danger" type="button" hidden>Stelle löschen</button>
         <button id="save" class="button primary" type="submit">Speichern</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="instant-fallback" aria-labelledby="instant-fallback-title">
+    <form id="instant-fallback-form">
+      <h2 id="instant-fallback-title">Inseratstext analysieren</h2>
+      <p id="instant-fallback-status" role="status"></p>
+      <label>Aufgaben und Anforderungen aus dem Inserat
+        <textarea name="text" required maxlength="20000" rows="8"></textarea>
+      </label>
+      <div class="detail-actions">
+        <button class="button primary" type="submit">Text jetzt analysieren</button>
+        <button id="instant-fallback-close" class="button secondary" type="button">Schließen</button>
       </div>
     </form>
   </dialog>

@@ -16,6 +16,8 @@ let loading = true;
 let busy = false;
 let activeView = "new";
 let selectedSuggestion = null;
+let instantJob = null;
+let instantBusy = false;
 
 function el(tag, className = "", value = "") {
   const element = document.createElement(tag);
@@ -174,7 +176,7 @@ function renderSuggestionDetail(job) {
   head.append(el("div", "eyebrow", job.company), el("h3", "detail-title", job.title),
     el("p", "detail-muted", [job.location, "Gefunden " + timeFormat.format(dateDiscovered(job))].filter(Boolean).join(" · ")));
   const rating = el("section", "assessment");
-  rating.append(el("div", "eyebrow", "MEINE EINSCHÄTZUNG"), fit(data.fitStars),
+  rating.append(el("div", "eyebrow", data.source === "instant" ? "LOKALE SOFORTANALYSE" : "MEINE EINSCHÄTZUNG"), fit(data.fitStars),
     el("p", "", data.fitReason || "Für diesen Vorschlag ist noch keine Begründung hinterlegt."),
     el("small", "", "Passung zu deinem Profil, keine Vorhersage einer Zusage."));
   const actions = el("div", "detail-actions");
@@ -191,6 +193,17 @@ function renderSuggestionDetail(job) {
   manage.type = "button";
   manage.addEventListener("click", () => openEditor(job));
   actions.append(manage);
+  if (!data.fitStars || data.source === "instant") {
+    const analyze = el("button", "button primary", data.fitStars ? "Neu analysieren" : "Jetzt analysieren");
+    analyze.type = "button";
+    analyze.disabled = instantBusy;
+    analyze.addEventListener("click", () => void runInstant(job, "", analyze));
+    actions.prepend(analyze);
+    const paste = el("button", "button secondary", "Inseratstext einfügen");
+    paste.type = "button";
+    paste.addEventListener("click", () => openInstant(job, "Der Abgleich läuft direkt auf diesem Gerät."));
+    actions.append(paste);
+  }
   const items = [head, actions, rating];
   const summary = data.summary || (job.notes && !data.requirements?.length ? job.notes : "");
   if (summary) {
@@ -329,7 +342,15 @@ form.addEventListener("submit", event => {
   data.salary = data.salary ? Number(data.salary) : null;
   data.followUp ||= null;
   const job = editing;
-  mutate(() => api(job ? `/api/jobs/${job.id}` : "/api/jobs", job ? "PUT" : "POST", data), "Stelle gespeichert.", true);
+  mutate(async () => {
+    const saved = await api(job ? `/api/jobs/${job.id}` : "/api/jobs", job ? "PUT" : "POST", data);
+    if (isCandidate(saved)) {
+      selectedSuggestion = saved.id;
+      $("suggestion-search").value = "";
+      $("min-fit").value = "0";
+      switchView("new");
+    }
+  }, "Stelle gespeichert.", true);
 });
 $("remove").addEventListener("click", () => {
   if (editing && confirm(`„${editing.title}“ endgültig löschen?`))
@@ -389,3 +410,61 @@ $("rating-request").addEventListener("click", () => void showRatings(true));
 void showRatings();
 setInterval(() => { if (!document.hidden && !busy) void showRatings(); }, 12000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !busy) void showRatings(); });
+
+
+const instantProfile = $("instant-profile-form");
+const instantFallback = $("instant-fallback");
+const instantForm = $("instant-fallback-form");
+function showFitProfile(data) {
+  instantProfile.elements.skills.value = data.skills;
+  instantProfile.elements.locations.value = data.locations;
+}
+void api("/api/ratings/profile").then(showFitProfile).catch(() => {
+  $("instant-profile-status").textContent = "Profil konnte nicht geladen werden.";
+});
+instantProfile.addEventListener("submit", async event => {
+  event.preventDefault();
+  try {
+    showFitProfile(await api("/api/ratings/profile", "PUT", Object.fromEntries(new FormData(instantProfile))));
+    $("instant-profile-status").textContent = "Profil auf diesem Gerät gespeichert.";
+  } catch (error) { $("instant-profile-status").textContent = error.message; }
+});
+function openInstant(job, message) {
+  instantJob = job;
+  $("instant-fallback-status").textContent = message;
+  if (!instantFallback.open) { instantForm.reset(); instantFallback.showModal(); }
+  instantForm.elements.text.focus();
+}
+async function runInstant(job, text, button) {
+  if (instantBusy) return;
+  instantBusy = true;
+  button.disabled = true;
+  if (!text) status("Inserat wird geladen und lokal analysiert …");
+  try {
+    await api(`/api/jobs/${job.id}/analyze`, "POST", { text });
+    if (instantFallback.open) instantFallback.close();
+    $("min-fit").value = "0";
+    selectedSuggestion = job.id;
+    await refresh();
+    status("Sofortanalyse gespeichert.");
+  } catch (error) {
+    if (error.message.includes("zuerst dein Profil")) {
+      if (instantFallback.open) instantFallback.close();
+      $("instant-profile").open = true;
+      $("instant-profile-status").textContent = error.message;
+      instantProfile.elements.skills.focus();
+    } else openInstant(job, error.message);
+    status(error.message);
+  } finally {
+    instantBusy = false;
+    button.disabled = false;
+    const rendered = $("suggestion-detail").querySelector("button");
+    if (rendered?.textContent?.includes("analysieren")) rendered.disabled = false;
+  }
+}
+instantForm.addEventListener("submit", event => {
+  event.preventDefault();
+  if (instantJob) void runInstant(instantJob, instantForm.elements.text.value, event.submitter || instantForm.querySelector('button[type="submit"]'));
+});
+$("instant-fallback-close").addEventListener("click", () => { if (!instantBusy) instantFallback.close(); });
+instantFallback.addEventListener("cancel", event => { if (instantBusy) event.preventDefault(); });

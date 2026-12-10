@@ -100,7 +100,7 @@ sealed class RatingSync(string directory, BoardStore store, ILogger<RatingSync> 
                 for (var i = 0; i < rows.Count; i++)
                 {
                     var job = rows[i];
-                    if (job.Assessment?.FitStars is not null || !responseByJob.TryGetValue(job.Id, out var rating) ||
+                    if ((job.Assessment?.FitStars is not null && job.Assessment.Source != "instant") || !responseByJob.TryGetValue(job.Id, out var rating) ||
                         InboxSync.UrlKey(job.Url) is not { } currentUrl || currentUrl != InboxSync.UrlKey(rating.Url))
                         continue;
                     if (rating.RequestId is not null && (job.Status != "saved" || !requests.TryGetValue(rating.RequestId, out var pending) ||
@@ -122,7 +122,7 @@ sealed class RatingSync(string directory, BoardStore store, ILogger<RatingSync> 
             if (changed) latestApplied = DateTimeOffset.UtcNow;
             // Do not change the private input files. Old releases ignore them; replay cannot overwrite ratings.
             // If matching jobs are not in the board yet, allow rechecking the same payload periodically.
-            var materialized = store.Read().Where(j=>j.Assessment?.FitStars is not null).ToDictionary(j=>j.Id);
+            var materialized = store.Read().Where(j=>j.Assessment?.FitStars is not null && j.Assessment.Source != "instant").ToDictionary(j=>j.Id);
             if (data.Responses.All(r => materialized.TryGetValue(r.JobId ?? InboxSync.IdFor(r.SourceEventId!),out var job) &&
                 InboxSync.UrlKey(job.Url) == InboxSync.UrlKey(r.Url)))
                 lastResponseHash = hash;
@@ -148,7 +148,7 @@ sealed class RatingSync(string directory, BoardStore store, ILogger<RatingSync> 
         return result.Requests;
     }
 
-    private static bool IsEligible(Job job) => job.Status == "saved" && job.Assessment?.FitStars is null && InboxSync.ValidAdUrl(job.Url);
+    private static bool IsEligible(Job job) => job.Status == "saved" && (job.Assessment?.FitStars is null || job.Assessment.Source == "instant") && InboxSync.ValidAdUrl(job.Url);
     private static string RequestId(Guid id, string url) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"ApplyDesk/rating/v1/{id:D}/{InboxSync.UrlKey(url)}")));
     private static bool Matches(RatingRequest pending, Job job) => pending.JobId == job.Id &&

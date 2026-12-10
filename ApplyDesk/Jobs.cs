@@ -5,7 +5,7 @@ record JobInput(string? Company, string? Title, string? Location, string? Status
     int? Salary, DateOnly? FollowUp, string? Notes);
 record StatusChange(string? From, string To, DateTimeOffset At);
 record ListingAssessment(string? Summary, string[]? Requirements, int? FitStars, string? FitReason,
-    string[]? Strengths, string[]? Gaps);
+    string[]? Strengths, string[]? Gaps, [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Source = null);
 record Job(Guid Id, string Company, string Title, string Location, string Status, string Url,
     int? Salary, DateOnly? FollowUp, string Notes, StatusChange[] History, DateTimeOffset UpdatedAt, string? ImportSource = null, DateTimeOffset? DiscoveredAt = null, ListingAssessment? Assessment = null);
 
