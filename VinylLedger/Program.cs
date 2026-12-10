@@ -2,6 +2,11 @@ using System.Net;
 using System.Text.Json;
 
 var builder = WebApplication.CreateBuilder(args);
+var privateMode = PrivateAccessSettings.From(builder.Configuration);
+if (privateMode is not null)
+    builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, privateMode.Port));
+using var accessClient = privateMode is null ? null : CloudflareAccessValidator.NewClient();
+var access = privateMode is null ? null : new CloudflareAccessValidator(privateMode, accessClient!);
 var directory = builder.Configuration["Vinyl:DataDir"] ??
     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CrateIndex");
 var store = new CrateStore(directory);
@@ -11,15 +16,30 @@ app.Use(async (context, next) =>
 {
     var request = context.Request;
     var host = request.Host.Host.Trim('[', ']');
-    var sameOrigin = !request.Headers.TryGetValue("Origin", out var origin) ||
-        string.Equals(origin, $"{request.Scheme}://{request.Host}", StringComparison.OrdinalIgnoreCase);
+    var localHost = host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
+        (IPAddress.TryParse(host, out var hostAddress) && IPAddress.IsLoopback(hostAddress));
+    var expectedOrigin = privateMode is null ? $"{request.Scheme}://{request.Host}" : $"https://{privateMode.PublicHost}";
+    var hasOrigin = request.Headers.TryGetValue("Origin", out var origin);
+    var sameOrigin = (!hasOrigin && privateMode is null) ||
+        (hasOrigin && string.Equals(origin, expectedOrigin, StringComparison.OrdinalIgnoreCase));
+    var readOnly = HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method);
+
+    if (privateMode is not null)
+        context.Response.OnStarting(() => { context.Response.Headers.CacheControl = "private, no-store"; return Task.CompletedTask; });
+
     if (context.Connection.RemoteIpAddress is not { } address || !IPAddress.IsLoopback(address) ||
-        !(host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
-          (IPAddress.TryParse(host, out var hostAddress) && IPAddress.IsLoopback(hostAddress))) ||
-        (!HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method) &&
-         (!sameOrigin || request.Headers["X-Crate-Index"] != "1")))
+        !(privateMode is null ? localHost :
+            string.Equals(request.Host.Value, privateMode.PublicHost, StringComparison.OrdinalIgnoreCase)) ||
+        (!readOnly && (!sameOrigin || request.Headers["X-Crate-Index"] != "1")))
     {
         context.Response.StatusCode = 403;
+        return;
+    }
+    if (access is not null &&
+        (!request.Headers.TryGetValue("Cf-Access-Jwt-Assertion", out var tokens) || tokens.Count != 1
+            || !await access.IsAllowed(tokens[0], context.RequestAborted)))
+    {
+        context.Response.StatusCode = 401;
         return;
     }
     context.Response.Headers["X-Content-Type-Options"] = "nosniff";

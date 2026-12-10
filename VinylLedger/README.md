@@ -74,3 +74,46 @@ Only the text typed in the online title field is sent to Wikidata. Cover Art Arc
 **Sammlung → Platte hinzufügen** works without a CSV. Use the same optional online album picker or enter the title and artist manually. The purchase month is optional and is never inferred from release year or Discogs date added. To distinguish pressings, enter a different catalog number or edition. Matches are rejected rather than overwriting existing collection entries.
 
 In **Wunschregal**, **Fehlende Cover suchen** is an explicit action for existing records with missing artwork. It uses the documented title-only Wikidata / Cover Art Archive flow, with the artist compared locally, and leaves uncertain matches blank. Existing photos and fictional demo sleeves are never replaced. Unlike the separately opt-in collection import setting, the wishlist lookup never starts automatically.
+
+## Optional: private browser service behind Cloudflare Access
+
+The Mac desktop app and normal local mode remain local-only. This optional server
+mode binds a fixed IPv4 loopback port and requires a signed Cloudflare Access
+application token on every request, including the HTML, covers, and APIs. It does
+not open an inbound network port. No actual collection, login token or Cloudflare
+credentials belong in Git.
+
+1. In Cloudflare, create a **self-hosted Access application** covering the entire
+   hostname, with a policy allowing just your email, and enable the desired login
+   method. Copy the application Audience (AUD) and note the Cloudflare One team
+   name (without `.cloudflareaccess.com`). Do not share a tunnel token in chat.
+2. Start the server with a disposable data folder first. In a terminal here:
+
+   ```sh
+   export Vinyl__DataDir="$(mktemp -d)"
+   export Vinyl__PrivateAccess__PublicHost="vinyl.example.com"
+   export Vinyl__PrivateAccess__Team="<your team name>"
+   export Vinyl__PrivateAccess__Audience="<your 64-character app audience>"
+   export Vinyl__PrivateAccess__AllowedEmail="<your allowed email>"
+   export Vinyl__PrivateAccess__Port="5198"
+   dotnet run --no-launch-profile
+   ```
+
+3. In the Cloudflare Tunnel, route exactly that hostname to
+   `http://127.0.0.1:5198`, preserve/set its HTTP Host Header to the public
+   hostname, and turn on **Protect with Access** for the same team/audience.
+   Android/iOS browsers must use the public **HTTPS** hostname, not localhost.
+   Do not add a generic caching rule for this host. Never expose the local port
+   directly or disable the application token check.
+4. Before importing a real collection, use a fresh signed-out browser and
+   verify that the page, `/api/records` and direct cover URLs all require login.
+   Sign in with the allowed email and test adding a disposable record. Only
+   after that, stop the test server and point `Vinyl__DataDir` to a backed-up
+   data directory. Do not run two app processes against the same directory.
+
+```sh
+dotnet run --project tests/PrivateAccessChecks/VinylLedger.PrivateAccessTests.csproj
+```
+
+[Cloudflare Access token validation](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/) ·
+[Cloudflare Tunnel origin settings](https://developers.cloudflare.com/tunnel/reference/origin-parameters/)
