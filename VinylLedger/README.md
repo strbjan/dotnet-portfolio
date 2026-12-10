@@ -2,7 +2,7 @@
 
 A local vinyl wish list and offer comparison tool. Log different shops for a record, compare the **price including shipping**, and check whether it fits your budget. The interface is German; all example records, shops and cover designs are fictional.
 
-![Crate Index vinyl wish list with four fictional records and an offer comparison](docs/screenshot.png)
+
 
 ## Run on a Mac
 
