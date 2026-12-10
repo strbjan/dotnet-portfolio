@@ -35,6 +35,7 @@ if(desktopMode)
             return;
         }
         var actual=context.Request.Headers["X-Linienlage-Session"].ToString();
+        if(actual.Length==0) actual=context.Request.Cookies["LinienlageSession"]??"";
         if(actual.Length!=desktopToken!.Length||!CryptographicOperations.FixedTimeEquals(expected,Encoding.UTF8.GetBytes(actual)))
         {
             context.Response.StatusCode=401;

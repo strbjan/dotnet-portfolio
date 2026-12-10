@@ -8,7 +8,8 @@ const allowedSources=new Set([
   'https://www.data.gv.at/katalog/dataset/cfba4373-a654-3e0b-80f8-348738169f95',
   'https://www.data.gv.at/datasets/ac4c2ac5-6be4-4471-bbf4-f09228f5db04?locale=de',
   'https://www.data.gv.at/katalog/datasets/ac478f32-3e3b-4c04-bc7d-aa75069b6367',
-  'https://www.data.gv.at/katalog/datasets/80dd5f90-8ed9-49b8-9b6e-d3c40eb46023'
+  'https://www.data.gv.at/katalog/datasets/80dd5f90-8ed9-49b8-9b6e-d3c40eb46023',
+  'https://www.data.gv.at/datasets/1039ed7e-97fb-435f-b6cc-f6a105ba5e09?locale=de'
 ]);
 const proofArg=process.argv.find(a=>a.startsWith('--verify-ui='));
 const proof=proofArg?resolve(proofArg.slice('--verify-ui='.length)):null;
@@ -28,15 +29,17 @@ app.whenReady().then(async ()=>{
   backend=startBackend(backendDir,join(app.getPath('userData'),'live-cache'));
   const origin=await backend.ready;
   const HOME=origin+'/';
-  session.defaultSession.webRequest.onBeforeSendHeaders({urls:['http://127.0.0.1/*']},({url,requestHeaders},reply)=>{
-    if(new URL(url).origin===origin) requestHeaders['X-Linienlage-Session']=backend.token;
-    reply({requestHeaders});
+  const rendererSession=session.fromPartition('persist:linienlage');
+  await rendererSession.cookies.set({url:HOME,name:'LinienlageSession',value:backend.token,path:'/',httpOnly:true,sameSite:'strict'});
+  rendererSession.setPermissionRequestHandler((_wc,_permission,answer)=>answer(false));
+  rendererSession.setPermissionCheckHandler(()=>false);
+  const responses=[];
+  if(proof)rendererSession.webRequest.onCompleted(({url,statusCode})=>{
+    if(new URL(url).origin===origin)responses.push([new URL(url).pathname,statusCode]);
   });
-  session.defaultSession.setPermissionRequestHandler((_wc,_permission,answer)=>answer(false));
-  session.defaultSession.setPermissionCheckHandler(()=>false);
   window=new BrowserWindow({title:'Linienlage Wien',width:1360,height:940,minWidth:650,minHeight:520,
     show:false,backgroundColor:'#0e1916',autoHideMenuBar:true,
-    webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,webviewTag:false,devTools:false}});
+    webPreferences:{session:rendererSession,sandbox:true,contextIsolation:true,nodeIntegration:false,webviewTag:false,devTools:false}});
   const externally=(url)=>{if(allowedSources.has(url))void shell.openExternal(url);};
   window.webContents.setWindowOpenHandler(({url})=>{externally(url);return {action:'deny'};});
   window.webContents.on('will-navigate',(e,url)=>{
@@ -44,8 +47,9 @@ app.whenReady().then(async ()=>{
   });
   window.webContents.on('will-attach-webview',e=>e.preventDefault());
   const logs=[];
-  if(proof)window.webContents.on('console-message',(_event,entry)=>{
-    if(entry?.message)logs.push(String(entry.message).slice(0,250));
+  if(proof)window.webContents.on('console-message',(event,level,message)=>{
+    const line=message??event?.message??level?.message;
+    if(line)logs.push(String(line).slice(0,250));
   });
   if(!proof)window.once('ready-to-show',()=>window.show());
   await window.loadURL(HOME);
@@ -57,7 +61,7 @@ app.whenReady().then(async ()=>{
         await new Promise(done=>setTimeout(done,150));
       } while(Date.now()<expires);
       const state=await window.webContents.executeJavaScript(`({heading:document.querySelector('h1')?.textContent,mode:document.querySelector('.mode')?.textContent,text:document.body.innerText.slice(0,140)})`);
-      throw new Error('Startprüfung fehlgeschlagen: '+JSON.stringify({state,logs:logs.slice(-6)}));
+      throw new Error('Startprüfung fehlgeschlagen: '+JSON.stringify({state,logs:logs.slice(-8),responses:responses.slice(0,25)}));
     };
     await until(`document.querySelectorAll('svg.map .track').length===8 &&
       [...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Demo öffnen'&&!b.disabled)`);

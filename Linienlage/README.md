@@ -104,3 +104,5 @@ Die Wasser-Ebene verwendet offene Daten der Stadt Wien (CC BY 4.0):
 und [Gewässerflächen der Flächenmehrzweckkarte](https://www.data.gv.at/katalog/datasets/80dd5f90-8ed9-49b8-9b6e-d3c40eb46023).
 Das [Importskript](scripts/import_water.py) vereinfacht die Geometrie, lässt
 aber den Maßstab, die geographische Projektion und die separate Linien-Ebene unverändert.
+
+Das [Straßennetz der Stadt Wien](https://www.data.gv.at/datasets/1039ed7e-97fb-435f-b6cc-f6a105ba5e09?locale=de) ist eine vereinfachte, unbeschriftete Auswahl aus dem GIP-Straßengraphen (CC BY 4.0). Über **Straßen** blendet man sie ein oder aus.

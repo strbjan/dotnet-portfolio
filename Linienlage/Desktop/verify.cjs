@@ -13,6 +13,8 @@ async function verify() {
     const get=path=>api.forward(new Request('linienlage://app'+path));
     const config=await (await get('/api/config')).json();
     assert.deepEqual(config,{live:true,desktop:true});
+    const cookie=await fetch(origin+'/api/config',{headers:{Cookie:'LinienlageSession='+api.token}});
+    assert.equal(cookie.status,200);
     const root=await (await get('/')).text();
     const blazor=root.match(/<script src="(_framework\/blazor\.webassembly[^"]+)"/);
     assert.ok(blazor,'The bundled web root must include the Blazor boot loader.');
@@ -25,6 +27,9 @@ async function verify() {
     const river=await get('/data/water.svg');
     assert.match(river.headers.get('content-type'),/svg/);
     assert.match(await river.text(),/DONAUKANAL/);
+    const streets=await get('/data/streets.svg');
+    assert.match(streets.headers.get('content-type'),/svg/);
+    assert.ok((await streets.text()).length>100_000);
     const line=net.lines.find(x=>x.id==='U3');
     const watch=[{line:line.id,from:line.stops[0],to:line.stops[2]}];
     const headers={'X-Linienlage-Session':api.token,'Content-Type':'application/json'};

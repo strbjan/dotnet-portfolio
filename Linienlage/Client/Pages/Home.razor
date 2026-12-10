@@ -11,7 +11,7 @@
   <div class="brand"><svg viewBox="0 0 42 42" width="42" aria-hidden="true"><rect width="42" height="42" rx="11" fill="#bef26e"/><path d="M10 28l9-15 5 10 8-11" stroke="#13271e" fill="none" stroke-width="2.5"/><circle cx="10" cy="28" r="3" fill="#13271e"/><circle cx="32" cy="12" r="3" fill="#13271e"/></svg><div><strong>Linienlage</strong><small>WIEN / ÖFFI-LEITSTELLE</small></div></div>
   <div class="actions">
     <span class="mode @(!demo&&alerts.Status=="live"?"ok":"")">@(demo?"DEMO-MODUS":FeedName(alerts.Status))</span>
-    <button class="outline" aria-pressed="@demo" @onclick="ToggleMode" disabled="@(!liveEnabled||busy)" title="@(!liveEnabled?"Live-Daten über den lokalen ASP.NET-Core-Server":"Ansicht wechseln")">@(demo?"Live-Daten öffnen":"Demo öffnen")</button>
+    <button class="outline" aria-pressed="@(demo? "true" : "false")" @onclick="ToggleMode" disabled="@(!liveEnabled||busy)" title="@(!liveEnabled?"Live-Daten über den lokalen ASP.NET-Core-Server":"Ansicht wechseln")">@(demo?"Live-Daten öffnen":"Demo öffnen")</button>
     <button class="primary" @onclick="Refresh" disabled="@(demo||busy)">@(busy?"Lädt …":"Aktualisieren")</button>
   </div>
 </header>
@@ -26,13 +26,24 @@ else
   <section class="panel map-panel">
     <div class="bar"><div><p class="kicker">NETZKARTE</p><h2>Wien auf einen Blick</h2></div><div class="zooms"><button class="outline" @onclick="ZoomOut" aria-label="Karte verkleinern">−</button><button class="outline" @onclick="ResetZoom">Übersicht</button><button class="outline" @onclick="ZoomIn" aria-label="Karte vergrößern">+</button></div></div>
     <div class="line-filter" aria-label="Linienfilter">
-      <button class="all" aria-pressed="@(lineFilter is null)" @onclick="()=>Filter(null)">Alle Linien</button>
-      @foreach(var line in network.Lines) { <button class="route-pill" style="@($"--route:{line.Color}")" aria-pressed="@(lineFilter==line.Id)" @onclick="()=>Filter(line.Id)">@line.Id</button> }
+      <button class="all" aria-pressed="@(lineFilter is null? "true" : "false")" @onclick="()=>Filter(null)">Alle Linien</button>
+      @foreach(var line in network.Lines) { <button class="route-pill" style="@($"--route:{line.Color}")" aria-pressed="@(lineFilter==line.Id? "true" : "false")" @onclick="()=>Filter(line.Id)">@line.Id</button> }
+      <button class="street-toggle" type="button" aria-pressed="@(showStreets? "true" : "false")" @onclick="()=>showStreets=!showStreets">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 2 3 14m8-12 2 12M8 3v2m0 2v2m0 2v2" stroke-linecap="round"/></svg> Straßen
+      </button>
     </div>
     <div class="map-frame">
       <svg class="map" viewBox="@ViewBox" aria-label="Geografischer Ausschnitt mit ausgewählten Linien und Stationen">
         <defs><pattern id="tiles" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" fill="none" stroke="#2c3b38" stroke-width=".65"/></pattern></defs>
-        <rect x="0" y="0" width="1000" height="1100" fill="#152420"/><rect x="0" y="0" width="1000" height="1100" fill="url(#tiles)"/>
+        <rect x="0" y="0" width="1000" height="1100" fill="#152420"/>
+        @if (showStreets)
+        {
+          <image class="street-layer" href="data/streets.svg" x="0" y="0" width="1000" height="1100" aria-hidden="true" />
+        }
+        else
+        {
+          <rect x="0" y="0" width="1000" height="1100" fill="url(#tiles)"/>
+        }
         <image class="water-layer" href="data/water.svg" x="0" y="0" width="1000" height="1100" aria-hidden="true" />
         @foreach(var r in network.Lines) {
           <polyline points="@Path(r.Points)" stroke="@r.Color" class="track @LineStyle(r.Id)" />
@@ -52,7 +63,7 @@ else
       </svg>
       <span class="map-key"><i></i> Station gemeldet</span>
     </div>
-    <div class="map-foot"><span>@network.Lines.Length Linien · @network.Stations.Length Stationen</span><span>GTFS @network.Date · Linienauswahl · <a href="https://www.data.gv.at/datasets/ac4c2ac5-6be4-4471-bbf4-f09228f5db04?locale=de" title="Gewässernetz, Stehende Gewässer und Mehrzweckkarte · Stadt Wien / ViennaGIS · CC BY 4.0">Gewässer: Stadt Wien</a></span></div>
+    <div class="map-foot"><span>@network.Lines.Length Linien · @network.Stations.Length Stationen</span><span>GTFS @network.Date · Linienauswahl · <a href="https://www.data.gv.at/datasets/ac4c2ac5-6be4-4471-bbf4-f09228f5db04?locale=de" title="Gewässernetz, Stehende Gewässer und Mehrzweckkarte · Stadt Wien / ViennaGIS · CC BY 4.0">Gewässer: Stadt Wien</a> · <a href="https://www.data.gv.at/datasets/1039ed7e-97fb-435f-b6cc-f6a105ba5e09?locale=de" title="GIP Straßengraph Wien · Stadt Wien / ViennaGIS · CC BY 4.0">Straßen: Stadt Wien</a></span></div>
   </section>
   <aside class="right-stack">
     <section class="panel board">
@@ -62,7 +73,7 @@ else
       <div class="alert-list" aria-label="Störungsmeldungen">
         @foreach(var a in FilteredAlerts)
         {
-          <button class="alert-item" aria-pressed="@(active?.Id==a.Id)" @onclick="()=>PickAlert(a)">
+          <button class="alert-item" aria-pressed="@(active?.Id==a.Id? "true" : "false")" @onclick="()=>PickAlert(a)">
             <span class="alert-tag">@(a.Category=="aufzugsinfo"?"AUFZUG":a.Starts>DateTimeOffset.UtcNow?"GEPLANT":"BETRIEB")</span>
             <strong>@a.Title</strong><span>@(a.Lines.Length>0?string.Join(" · ",a.Lines):"Linie nicht angegeben")</span>
           </button>
@@ -126,6 +137,7 @@ else
     private record Settings(bool Live,bool Desktop);
     private readonly CancellationTokenSource lifetime=new();
     private bool liveEnabled,desktop,demo=true,busy;
+    private bool showStreets=true;
     private string startup="Lade die Netzkarte …",changeStatus="";
     private Feed<Alert> alerts=new("demo",null,[]);
     private Feed<Departure> departures=new("demo",null,[]);
