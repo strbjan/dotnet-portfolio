@@ -47,14 +47,18 @@
           <h2>Neu zum Bewerben</h2>
         </div>
         <div class="filters discovery-filters">
+          <div class="suggestion-sort" role="group" aria-label="Stellen sortieren">
+            <button type="button" id="sort-by-stars" aria-pressed="false" title="5 Sterne zuerst, unbewertete Stellen zuletzt">
+              <span aria-hidden="true">★</span> Beste zuerst
+            </button>
+            <button type="button" id="sort-by-new" aria-pressed="true">Neueste</button>
+          </div>
           <label for="suggestion-search"><span class="sr-only">Neue Stellen suchen</span>
             <input id="suggestion-search" type="search" placeholder="Rolle, Firma, Ort …"></label>
           <label for="min-fit"><span class="sr-only">Mindest-Passung</span>
             <select id="min-fit"><option value="0">Alle Bewertungen</option><option value="4">4–5 Sterne</option>
               <option value="3">Ab 3 Sternen</option><option value="-1">Noch nicht bewertet</option></select></label>
-          <label for="sort-suggestions"><span class="sr-only">Sortierung</span>
-            <select id="sort-suggestions"><option value="latest">Neueste zuerst</option>
-              <option value="rating">Beste Passung</option></select></label>
+
         </div>
       </div>
       <div class="rating-bar">

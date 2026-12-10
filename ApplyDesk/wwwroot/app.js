@@ -16,6 +16,7 @@ let loading = true;
 let busy = false;
 let activeView = "new";
 let selectedSuggestion = null;
+let suggestionSort = "latest";
 let instantJob = null;
 let instantBusy = false;
 
@@ -223,6 +224,17 @@ function isCandidate(job) {
   return job.status === "saved" && (job.importSource === "suggestion" || /^https:\/\//i.test(job.url || ""));
 }
 
+function compareSuggestions(a, b, mode) {
+  const score = job => job.assessment?.fitStars || 0;
+  return (mode === "rating" ? score(b) - score(a) : 0)
+    || dateDiscovered(b) - dateDiscovered(a) || a.title.localeCompare(b.title, "de-AT");
+}
+function setSuggestionSort(mode) {
+  suggestionSort = mode;
+  $("sort-by-stars").setAttribute("aria-pressed", String(mode === "rating"));
+  $("sort-by-new").setAttribute("aria-pressed", String(mode === "latest"));
+  renderSuggestions();
+}
 function renderSuggestions() {
   const candidates = jobs.filter(isCandidate);
   $("new-tab-count").textContent = String(candidates.length);
@@ -234,8 +246,7 @@ function renderSuggestions() {
     search.split(/\s+/).every(term => [job.company, job.title, job.location,
       ...(job.assessment?.requirements || [])].join(" ").toLocaleLowerCase("de-AT").includes(term))
   );
-  results.sort((a, b) => ($("sort-suggestions").value === "rating" ? score(b) - score(a) : 0)
-    || dateDiscovered(b) - dateDiscovered(a) || a.title.localeCompare(b.title,"de-AT"));
+  results.sort((a, b) => compareSuggestions(a, b, suggestionSort));
   if (!results.some(job => job.id === selectedSuggestion)) selectedSuggestion = results[0]?.id ?? null;
   const list = $("suggestion-list");
   list.replaceChildren(el("p", "suggestion-counter", loading ? "Stellen werden geladen …" :
@@ -287,7 +298,8 @@ for (const name of ["new", "board"]) {
 }
 $("suggestion-search").addEventListener("input", renderSuggestions);
 $("min-fit").addEventListener("change", renderSuggestions);
-$("sort-suggestions").addEventListener("change", renderSuggestions);
+$("sort-by-stars").addEventListener("click", () => setSuggestionSort("rating"));
+$("sort-by-new").addEventListener("click", () => setSuggestionSort("latest"));
 
 function openEditor(job = null) {
   editing = job;

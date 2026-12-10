@@ -160,3 +160,11 @@ textarea { resize: vertical }
 .instant-profile form { max-width: 650px; margin-top: 12px; }
 .instant-profile label, #instant-fallback label { display: grid; gap: 5px; }
 #instant-fallback { width: min(680px, calc(100vw - 32px)); padding: 24px; }
+
+.suggestion-sort { display:inline-flex; gap:3px; padding:3px; border:1px solid var(--line); border-radius:11px; background:#edf3e9; }
+.suggestion-sort button { color:#234739; background:transparent; min-height:34px; padding:6px 11px; border:1px solid transparent; border-radius:8px; cursor:pointer; font:inherit; font-weight:650; white-space:nowrap; }
+.suggestion-sort button[aria-pressed="true"] { color:#fff; background:#215445; }
+.suggestion-sort button:hover:not([aria-pressed="true"]) { background:#dcebdd; }
+.suggestion-sort button:focus-visible { outline:2px solid #1d5e4d; outline-offset:2px; }
+.suggestion-sort button span { color:#876518; margin-right:3px; }
+.suggestion-sort button[aria-pressed="true"] span { color:#f5dc8e; }
