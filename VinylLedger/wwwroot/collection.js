@@ -1,5 +1,6 @@
 const $ = id => document.getElementById(id);
 let library = [], loaded = false, busy = false, editingCover, coverRevision = 0, searchingCovers = null;
+let layout = "shelf", visibleCovers = 36;
 let autoAfterImport = false, preferencesReady = false, savingPreference = false;
 const monthLabel = new Intl.DateTimeFormat("de-AT", {year:"numeric", month:"long", timeZone:"UTC"});
 
@@ -40,6 +41,12 @@ function render() {
     if (!groups.has(row.purchaseMonth)) groups.set(row.purchaseMonth, []);
     groups.get(row.purchaseMonth).push(row);
   }
+  $("collection-shelf").hidden = layout !== "shelf";
+  $("collection-groups").hidden = layout !== "archive";
+  if (layout === "shelf") {
+    renderShelf(Array.from(groups.values()).flat());
+    return;
+  }
   $("collection-groups").replaceChildren(...Array.from(groups, ([month, rows]) => {
     const section = element("section", "month-group", "");
     const header = element("header", "month-head", "");
@@ -61,6 +68,33 @@ function render() {
   }));
   if (!groups.size) $("collection-groups").append(element("p", "blank collection-blank", library.length ?
     "Keine Platte gefunden." : "Noch keine Platten importiert."));
+}
+
+function renderShelf(rows) {
+  $("collection-cover-grid").replaceChildren(...rows.slice(0, visibleCovers).map(row => {
+    const card = element("article", "shelf-card", "");
+    const cover = element("button", "shelf-art", "");
+    cover.type = "button";
+    cover.setAttribute("aria-label", `Cover für ${row.title} verwalten`);
+    cover.title = row.hasCover ? "Cover ändern" : "Cover hinzufügen";
+    cover.append(thumbnail(row), element("span", "shelf-edit mono", row.hasCover ? "Cover ändern" : "+ Cover"));
+    cover.addEventListener("click", () => openCover(row));
+    const label = element("div", "shelf-caption", "");
+    label.append(element("strong", "", row.title), element("p", "", row.artist));
+    card.append(cover, label);
+    return card;
+  }));
+  if (!rows.length) $("collection-cover-grid").append(element("p", "blank collection-blank", library.length ?
+    "Keine Platte gefunden." : "Noch keine Platten im Regal. Füge eine Platte hinzu oder importiere deine Sammlung."));
+  $("shelf-more").hidden = visibleCovers >= rows.length;
+}
+
+function setLayout(next) {
+  layout = next;
+  $("layout-shelf").setAttribute("aria-pressed", String(next === "shelf"));
+  $("layout-archive").setAttribute("aria-pressed", String(next === "archive"));
+  $("collection-layout-title").textContent = next === "shelf" ? "Coverregal" : "Platten nach Kaufmonat";
+  render();
 }
 
 async function load() {
@@ -96,7 +130,11 @@ async function mutate(action) {
 
 $("show-wishlist").addEventListener("click", () => select(false));
 $("show-collection").addEventListener("click", () => select(true));
-$("collection-search").addEventListener("input", render);
+$("open-shelf").addEventListener("click", () => select(true));
+$("layout-shelf").addEventListener("click", () => setLayout("shelf"));
+$("layout-archive").addEventListener("click", () => setLayout("archive"));
+$("shelf-more").addEventListener("click", () => { visibleCovers += 36; render(); });
+$("collection-search").addEventListener("input", () => { visibleCovers = 36; render(); });
 $("collection-form").addEventListener("submit", event => {
   event.preventDefault();
   let startAfterImport = false;
