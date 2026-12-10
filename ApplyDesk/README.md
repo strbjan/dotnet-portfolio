@@ -123,3 +123,29 @@ setzen. Alle vorhandenen Eingaben bleiben erhalten; manuell gepflegte
 Einträge ohne Vorschlagsherkunft und Fälle mit mehreren Zuordnungen werden
 nicht automatisch geändert. Abgeschlossene oder bereits weiter bearbeitete
 Einträge werden nicht herabgestuft. Test: `python3 tests/suggestions.py`.
+
+### Neue Stellen und Profilpassung
+
+Das Board öffnet mit **Neue Stellen**. Die Ansicht zeigt noch nicht abgeschickte
+importierte Vorschläge, sortiert nach Funddatum. Mit **Bewerbungen** wechselt
+man zu Status, Notizen und Wiedervorlagen. Ein Klick auf eine Stelle zeigt das
+Originalinserat, Kurzüberblick, Anforderungen und die Einschätzung zu Passung
+und Hürden. Sterne sind qualitative Profilpassung, keine Vermittlungs- oder
+Zusagechance. Ohne Einschätzung erscheint **Noch nicht bewertet**.
+
+Optionale v2-Felder für `job-suggestion`:
+
+| Feld | Inhalt |
+| --- | --- |
+| `summary` | Öffentlicher Kurzüberblick, z.B. Gehalt und Benefits (bis 600 Zeichen) |
+| `requirements` | Bis 8 kurze Muss-/Wunschbedingungen (je bis 180 Zeichen) |
+| `fitStars` | Ganzzahl von 1 bis 5 |
+| `fitReason` | Kurze Begründung der Profilpassung (bis 260 Zeichen) |
+| `strengths`, `gaps` | Je bis 5 kurze Stärken oder offene Punkte (je bis 160 Zeichen) |
+
+Ergänzt der Helfer die Daten eines bestehenden importierten Inserats, darf
+dieselbe Ereignis-ID mit derselben URL erneut erscheinen. Dann aktualisiert
+ApplyDesk ausschließlich die importierte Einschätzung und lässt ersten
+Fundzeitpunkt, Bewerbungsstatus, Notizen und manuelle Eingaben bestehen.
+Die App legt dabei keine gelöschten Einträge erneut an. Nicht übergebene
+Felder bleiben bestehen. Ohne übereinstimmende URL gibt es kein Update.

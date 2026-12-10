@@ -4,8 +4,10 @@ using System.Text;
 record JobInput(string? Company, string? Title, string? Location, string? Status, string? Url,
     int? Salary, DateOnly? FollowUp, string? Notes);
 record StatusChange(string? From, string To, DateTimeOffset At);
+record ListingAssessment(string? Summary, string[]? Requirements, int? FitStars, string? FitReason,
+    string[]? Strengths, string[]? Gaps);
 record Job(Guid Id, string Company, string Title, string Location, string Status, string Url,
-    int? Salary, DateOnly? FollowUp, string Notes, StatusChange[] History, DateTimeOffset UpdatedAt, string? ImportSource = null);
+    int? Salary, DateOnly? FollowUp, string Notes, StatusChange[] History, DateTimeOffset UpdatedAt, string? ImportSource = null, DateTimeOffset? DiscoveredAt = null, ListingAssessment? Assessment = null);
 
 static class Rules
 {

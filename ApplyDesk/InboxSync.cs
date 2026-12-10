@@ -5,9 +5,10 @@ using System.Text.Json.Serialization;
 
 sealed record InboxSnapshot(int Version, InboxEvent?[]? Events);
 sealed record InboxEvent(string? EventId, string? Kind, string? Company, string? Title, string? Location,
-    DateTimeOffset? AppliedAt, string? Url, DateTimeOffset? DiscoveredAt, string? Summary);
+    DateTimeOffset? AppliedAt, string? Url, DateTimeOffset? DiscoveredAt, string? Summary, string[]? Requirements, int? FitStars,
+    string? FitReason, string[]? Strengths, string[]? Gaps);
 sealed record InboxStatus(string State, DateTimeOffset? CheckedAt, DateTimeOffset? LastImport, int Added,
-    int DuplicateCount, string Message, int Updated = 0);
+    int DuplicateCount, string Message, int Updated = 0, int Enriched = 0);
 sealed record InboxLedger(string[] EventIds, string? LastBatch, InboxStatus? Status);
 
 /// <summary>Consumes local metadata only; does not connect to a mailbox or accept uploads over HTTP.</summary>
@@ -79,20 +80,25 @@ sealed class InboxSync(string directory, BoardStore store, ILogger<InboxSync> lo
         var work = batch.Where(x => !knownIds.Contains(x.Item.EventId!.ToLowerInvariant())).ToArray();
         if (knownIds.Count + work.Length > MaxReceipts) throw new InvalidDataException("Receipt capacity reached.");
 
-        int added = 0, duplicates = 0, promoted = 0, suggestions = 0, confirmations = 0;
+        int added = 0, duplicates = 0, promoted = 0, suggestions = 0, confirmations = 0, enriched = 0;
         store.Change(rows =>
         {
             // Complete the same job once even when the producer's batch order is reversed.
-            foreach (var (item, input, eventAt) in work.OrderBy(x => x.Item.Kind == "job-suggestion" ? 0 : 1)
+            foreach (var (item, input, eventAt, assessment) in batch.OrderBy(x => x.Item.Kind == "job-suggestion" ? 0 : 1)
                          .ThenBy(x => x.EventAt))
             {
                 var jobId = IdFor(item.EventId!);
                 var key = Key(input.Company!, input.Title!);
                 var url = UrlKey(input.Url);
+                var isSuggestion = item.Kind == "job-suggestion";
+                if (knownIds.Contains(item.EventId!.ToLowerInvariant()))
+                {
+                    if (isSuggestion && assessment is not null && EnrichUnique(rows, url, jobId, assessment, eventAt)) enriched++;
+                    continue;
+                }
                 var matches = rows.Select((job,index) => (Job:job, Index:index))
                     .Where(x => x.Job.Id == jobId || Key(x.Job.Company,x.Job.Title) == key ||
                         (url is not null && UrlKey(x.Job.Url) == url)).Take(2).ToArray();
-                var isSuggestion = item.Kind == "job-suggestion";
                 if (matches.Length != 0)
                 {
                     if (!isSuggestion && matches is [{Job: var candidate, Index: var index}] &&
@@ -101,27 +107,31 @@ sealed class InboxSync(string directory, BoardStore store, ILogger<InboxSync> lo
                         rows[index] = Rules.AsApplied(candidate, eventAt, now);
                         promoted++;
                     }
+                    else if (isSuggestion && assessment is not null && EnrichUnique(rows, url, jobId, assessment, eventAt)) enriched++;
                     else duplicates++;
                     continue;
                 }
                 var source = isSuggestion ? "suggestion" : "confirmation";
-                rows.Add(Rules.Make(input, jobId, [new(null, input.Status!, eventAt)], now) with { ImportSource = source });
+                rows.Add(Rules.Make(input, jobId, [new(null, input.Status!, eventAt)], now) with {
+                    ImportSource = source, DiscoveredAt = isSuggestion ? eventAt : null, Assessment = assessment
+                });
                 added++;
                 if (isSuggestion) suggestions++;
                 else confirmations++;
             }
-            return added + promoted > 0;
+            return added + promoted + enriched > 0;
         });
-        foreach (var (item, _, _) in work) knownIds.Add(item.EventId!.ToLowerInvariant());
+        foreach (var (item, _, _, _) in work) knownIds.Add(item.EventId!.ToLowerInvariant());
         var message = new[] {
             suggestions > 0 ? $"{suggestions} Stellenvorschläge übernommen." : null,
             confirmations > 0 ? $"{confirmations} bestätigte Bewerbungen übernommen." : null,
-            promoted > 0 ? $"{promoted} Vorschläge als beworben bestätigt." : null
+            promoted > 0 ? $"{promoted} Vorschläge als beworben bestätigt." : null,
+            enriched > 0 ? $"{enriched} Stellen um Details ergänzt." : null
         }.Where(m => m is not null).ToArray();
-        var result = new InboxStatus("ready", now, added + promoted > 0 ? now : ledger.Status?.LastImport,
+        var result = new InboxStatus("ready", now, added + promoted + enriched > 0 ? now : ledger.Status?.LastImport,
             added, duplicates, message.Length > 0 ? string.Join(" ",message)
                 : work.Length > 0 ? "Keine neuen Stellen. Vorhandene Einträge bleiben unverändert."
-                : "Keine neuen Bestätigungen oder Vorschläge.", promoted);
+                : "Keine neuen Bestätigungen oder Vorschläge.", promoted, enriched);
         var updated = new InboxLedger(knownIds.Order().ToArray(), hash, result);
         // Persist board first. If receipt write fails, a stable row GUID and company/title matching
         // detect the repeated batch on recovery. Use an atomic replace, as for the board itself.
@@ -151,23 +161,66 @@ sealed class InboxSync(string directory, BoardStore store, ILogger<InboxSync> lo
         return ledger;
     }
 
-    private static (InboxEvent Item, JobInput Input, DateTimeOffset EventAt) Validate(InboxEvent? item, int version, DateTimeOffset now)
+    private static (InboxEvent Item, JobInput Input, DateTimeOffset EventAt, ListingAssessment? Assessment)
+        Validate(InboxEvent? item, int version, DateTimeOffset now)
     {
         if (item is null || !SafeId(item.EventId)) throw new InvalidDataException("Invalid local event.");
         var isSuggestion = item.Kind == "job-suggestion";
         var eventAt = isSuggestion ? item.DiscoveredAt : item.AppliedAt;
+        var hasAssessment = item.Requirements is not null || item.FitStars is not null ||
+            item.FitReason is not null || item.Strengths is not null || item.Gaps is not null;
         if (eventAt is not { } at || at.Year < 2000 || at > now.AddHours(24) ||
             (isSuggestion ? version != 2 || item.AppliedAt is not null || !ValidAdUrl(item.Url)
                 : item.Kind != "application-confirmed" || item.DiscoveredAt is not null || item.Summary is not null ||
-                  (item.Url is not null && (version != 2 || !ValidAdUrl(item.Url)))))
+                  hasAssessment || (item.Url is not null && (version != 2 || !ValidAdUrl(item.Url)))))
             throw new InvalidDataException("Invalid local event.");
         var input = new JobInput(item.Company, item.Title, item.Location, isSuggestion ? "saved" : "applied",
             item.Url, null, null, item.Summary);
         if (Rules.Validate(input) is not null || item.Summary?.Length > 600 ||
-            new[] { item.Company, item.Title, item.Location, item.Url, item.Summary }
+            item.FitStars is < 1 or > 5 || item.FitReason?.Length > 260 ||
+            !CleanList(item.Requirements, 8, 180) || !CleanList(item.Strengths, 5, 160) || !CleanList(item.Gaps, 5, 160) ||
+            new[] { item.Company, item.Title, item.Location, item.Url, item.Summary, item.FitReason }
                 .Any(value => value?.Any(char.IsControl) == true))
             throw new InvalidDataException("Invalid local event metadata.");
-        return (item, input, at);
+        var assessment = isSuggestion && (hasAssessment || !string.IsNullOrWhiteSpace(item.Summary))
+            ? new ListingAssessment(Clean(item.Summary), TrimList(item.Requirements), item.FitStars,
+                Clean(item.FitReason), TrimList(item.Strengths), TrimList(item.Gaps))
+            : null;
+        return (item, input, at, assessment);
+    }
+
+    private static bool CleanList(string[]? items, int maxItems, int maxLength) =>
+        items is null || (items.Length <= maxItems && items.All(x => !string.IsNullOrWhiteSpace(x) &&
+            x.Length <= maxLength && !x.Any(char.IsControl)));
+    private static string[]? TrimList(string[]? items) => items?.Select(x => x.Trim()).Distinct().ToArray();
+    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    private static bool Same(string[]? a, string[]? b) =>
+        ReferenceEquals(a,b) || (a is not null && b is not null && a.SequenceEqual(b));
+
+    private static bool EnrichUnique(List<Job> rows, string? url, Guid stableId, ListingAssessment incoming, DateTimeOffset eventAt)
+    {
+        if (url is null) return false;
+        var matches = rows.Select((job,index) => (Job:job,Index:index))
+            .Where(x => x.Job.ImportSource == "suggestion" && UrlKey(x.Job.Url) == url).Take(2).ToArray();
+        var resolved = matches.FirstOrDefault(x => x.Job.Id == stableId);
+        if (resolved.Job is null)
+        {
+            if (matches.Length != 1) return false;
+            resolved = matches[0];
+        }
+        var (row,index) = resolved;
+        var old = row.Assessment;
+        var next = new ListingAssessment(incoming.Summary ?? old?.Summary, incoming.Requirements ?? old?.Requirements,
+            incoming.FitStars ?? old?.FitStars, incoming.FitReason ?? old?.FitReason,
+            incoming.Strengths ?? old?.Strengths, incoming.Gaps ?? old?.Gaps);
+        var discoveredAt = row.DiscoveredAt ?? (row.History.Length > 0 && row.History[0].At < eventAt
+            ? row.History[0].At : eventAt);
+        if (old is not null && row.DiscoveredAt == discoveredAt &&
+            old.Summary == next.Summary && old.FitStars == next.FitStars && old.FitReason == next.FitReason &&
+            Same(old.Requirements,next.Requirements) && Same(old.Strengths,next.Strengths) && Same(old.Gaps,next.Gaps))
+            return false;
+        rows[index] = row with { Assessment = next, DiscoveredAt = discoveredAt };
+        return true;
     }
 
     private static bool ValidAdUrl(string? value) =>

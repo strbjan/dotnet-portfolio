@@ -24,7 +24,6 @@
       </div>
       <button id="new" class="button primary" type="button">＋ Stelle hinzufügen</button>
     </section>
-    <section id="metrics" class="metrics" aria-label="Bewerbungsstatistik"></section>
     <section class="panel import-panel" aria-labelledby="sync-label">
       <div>
         <h2 id="sync-label">Lokaler Bewerbungsimport</h2>
@@ -32,7 +31,40 @@
       </div>
       <button id="sync" class="button secondary" type="button">Import prüfen</button>
     </section>
-    <section class="panel" aria-labelledby="pipeline">
+    <div class="tabs" role="tablist" aria-label="Ansicht">
+      <button id="tab-new" role="tab" aria-selected="true" aria-controls="new-panel" type="button">
+        Neue Stellen <span class="count" id="new-tab-count">0</span>
+      </button>
+      <button id="tab-board" role="tab" aria-selected="false" aria-controls="board-panel" tabindex="-1" type="button">
+        Bewerbungen
+      </button>
+    </div>
+    <p class="notice view-notice" id="notice" role="status" hidden></p>
+    <section id="new-panel" class="panel discovery" role="tabpanel" aria-labelledby="tab-new">
+      <div class="panel-head discovery-head">
+        <div>
+          <div class="eyebrow">JOBSUCHE / DEINE VORSCHLÄGE</div>
+          <h2>Neu zum Bewerben</h2>
+        </div>
+        <div class="filters discovery-filters">
+          <label for="suggestion-search"><span class="sr-only">Neue Stellen suchen</span>
+            <input id="suggestion-search" type="search" placeholder="Rolle, Firma, Ort …"></label>
+          <label for="min-fit"><span class="sr-only">Mindest-Passung</span>
+            <select id="min-fit"><option value="0">Alle Bewertungen</option><option value="4">4–5 Sterne</option>
+              <option value="3">Ab 3 Sternen</option><option value="-1">Noch nicht bewertet</option></select></label>
+          <label for="sort-suggestions"><span class="sr-only">Sortierung</span>
+            <select id="sort-suggestions"><option value="latest">Neueste zuerst</option>
+              <option value="rating">Beste Passung</option></select></label>
+        </div>
+      </div>
+      <div class="discovery-grid">
+        <div id="suggestion-list" class="suggestion-list" aria-label="Stellenvorschläge"></div>
+        <article class="suggestion-detail" id="suggestion-detail" aria-label="Stellendetails" tabindex="-1"></article>
+      </div>
+    </section>
+    <section id="board-panel" role="tabpanel" aria-labelledby="tab-board" hidden>
+      <section id="metrics" class="metrics" aria-label="Bewerbungsstatistik"></section>
+      <section class="panel" aria-labelledby="pipeline">
       <div class="panel-head">
         <div><div class="eyebrow">02 / PIPELINE</div><h2 id="pipeline">Alle Stellen</h2></div>
         <div class="filters">
@@ -41,13 +73,13 @@
           <label class="filter"><input id="due" type="checkbox"> Fällig / überfällig</label>
         </div>
       </div>
-      <p class="notice" id="notice" role="status" hidden></p>
       <div id="empty" class="empty" hidden>
         <h3>Dein Board ist leer.</h3>
         <p>Leg deine erste Stelle an oder teste den Ablauf mit fiktiven Bewerbungen.</p>
         <button id="demo" class="button secondary" type="button">Beispieldaten laden</button>
       </div>
       <div id="board" class="board"></div>
+      </section>
     </section>
   </main>
   <footer class="wrap">ApplyDesk <span>·</span> Lokales Portfolio-Projekt <span>·</span> Keine Cloud, kein Konto</footer>

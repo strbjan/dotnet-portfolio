@@ -14,6 +14,8 @@ let jobs = [];
 let editing = null;
 let loading = true;
 let busy = false;
+let activeView = "new";
+let selectedSuggestion = null;
 
 function el(tag, className = "", value = "") {
   const element = document.createElement(tag);
@@ -80,18 +82,13 @@ function card(job) {
   }
   if (meta.childElementCount) article.append(meta);
   if (job.status === "saved" && job.history.every(change => change.to === "saved")) {
-    const appliedButton = el("button", "button secondary mark-applied", "✓ Als beworben markieren");
-    appliedButton.type = "button";
-    appliedButton.addEventListener("click", () => {
-      if (!confirm("Hast du die Bewerbung bereits abgeschickt? ApplyDesk sendet nichts.")) return;
-      void mutate(() => api(`/api/jobs/${job.id}/applied`, "POST"), "Als beworben markiert.");
-    });
-    article.append(appliedButton);
+    article.append(markAppliedButton(job));
   }
   return article;
 }
 
 function render() {
+  renderSuggestions();
   const metricData = [
     ["Stellen gesamt", jobs.length], ["Laufende Bewerbungen", jobs.filter(j => ["applied", "interview", "offer"].includes(j.status)).length],
     ["Gespräche", jobs.filter(j => j.status === "interview").length], ["Heute fällig / überfällig", jobs.filter(due).length]
@@ -119,6 +116,161 @@ function render() {
     return col;
   }));
 }
+
+function markAppliedButton(job, className = "button secondary mark-applied") {
+  const button = el("button", className, "✓ Als beworben markieren");
+  button.type = "button";
+  button.addEventListener("click", () => {
+    if (!confirm("Hast du die Bewerbung bereits abgeschickt? ApplyDesk sendet nichts.")) return;
+    void mutate(() => api(`/api/jobs/${job.id}/applied`, "POST"), "Als beworben markiert.");
+  });
+  return button;
+}
+
+function dateDiscovered(job) {
+  return new Date(job.discoveredAt || job.history[0]?.at || job.updatedAt);
+}
+
+function fit(value, short = false) {
+  if (!Number.isInteger(value) || value < 1 || value > 5)
+    return el("span", "fit-missing", "Noch nicht bewertet");
+  const box = el("span", "fit-score");
+  const description = `${value} von 5 Sternen: geschätzte Profilpassung`;
+  const filled = el("span", "fit-solid", "★".repeat(value));
+  const empty = el("span", "fit-empty", "☆".repeat(5 - value));
+  filled.setAttribute("aria-hidden", "true");
+  empty.setAttribute("aria-hidden", "true");
+  box.append(filled, empty, el("span", short ? "sr-only" : "fit-label", short ? description : `${value}/5 Profilpassung`));
+  if (!short) box.setAttribute("aria-label", description);
+  return box;
+}
+
+function detailsList(title, values, tone = "") {
+  const block = el("section", "detail-box " + tone);
+  block.append(el("h3", "", title));
+  if (!values?.length) {
+    block.append(el("p", "detail-missing", "Noch nicht erfasst."));
+    return block;
+  }
+  const ul = el("ul", "");
+  values.forEach(value => ul.append(el("li", "", value)));
+  block.append(ul);
+  return block;
+}
+
+function renderSuggestionDetail(job) {
+  const detail = $("suggestion-detail");
+  if (!job) {
+    detail.replaceChildren(
+      el("div", "eyebrow", "DEIN NÄCHSTER SCHRITT"),
+      el("h3", "detail-title", "Keine Stellen in dieser Ansicht"),
+      el("p", "detail-muted", jobs.some(j => j.status === "saved" && j.importSource === "suggestion")
+        ? "Ändere die Suche oder den Filter, um mehr Vorschläge zu sehen."
+        : "Sobald neue Vorschläge importiert werden, findest du sie hier. Abgeschickte Bewerbungen bleiben im Tab Bewerbungen."));
+    return;
+  }
+  const data = job.assessment ?? {};
+  const head = el("header", "detail-header");
+  head.append(el("div", "eyebrow", job.company), el("h3", "detail-title", job.title),
+    el("p", "detail-muted", [job.location, "Gefunden " + timeFormat.format(dateDiscovered(job))].filter(Boolean).join(" · ")));
+  const rating = el("section", "assessment");
+  rating.append(el("div", "eyebrow", "MEINE EINSCHÄTZUNG"), fit(data.fitStars),
+    el("p", "", data.fitReason || "Für diesen Vorschlag ist noch keine Begründung hinterlegt."),
+    el("small", "", "Passung zu deinem Profil, keine Vorhersage einer Zusage."));
+  const actions = el("div", "detail-actions");
+  if (job.url) {
+    const link = el("a", "button primary", "Originalinserat öffnen ↗");
+    link.href = job.url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    actions.append(link);
+  }
+  if (job.history.every(change => change.to === "saved"))
+    actions.append(markAppliedButton(job, "button secondary"));
+  const manage = el("button", "button secondary", "Im Board bearbeiten");
+  manage.type = "button";
+  manage.addEventListener("click", () => openEditor(job));
+  actions.append(manage);
+  const items = [head, actions, rating];
+  const summary = data.summary || (job.notes && !data.requirements?.length ? job.notes : "");
+  if (summary) {
+    const box = el("section", "detail-box summary");
+    box.append(el("h3", "", "Auf einen Blick"), el("p", "", summary));
+    items.push(box);
+  }
+  items.push(detailsList("Das verlangt die Stelle", data.requirements));
+  const context = el("div", "detail-context");
+  context.append(detailsList("Was für dich spricht", data.strengths, "positive"),
+    detailsList("Lücken & offene Fragen", data.gaps, "caution"));
+  items.push(context);
+  detail.replaceChildren(...items);
+}
+
+function renderSuggestions() {
+  const candidates = jobs.filter(j => j.status === "saved" && j.importSource === "suggestion");
+  $("new-tab-count").textContent = String(candidates.length);
+  const search = $("suggestion-search").value.trim().toLocaleLowerCase("de-AT");
+  const minFit = Number($("min-fit").value);
+  const score = job => job.assessment?.fitStars || 0;
+  const results = candidates.filter(job =>
+    (minFit === -1 ? !score(job) : score(job) >= minFit) &&
+    search.split(/\s+/).every(term => [job.company, job.title, job.location,
+      ...(job.assessment?.requirements || [])].join(" ").toLocaleLowerCase("de-AT").includes(term))
+  );
+  results.sort((a, b) => ($("sort-suggestions").value === "rating" ? score(b) - score(a) : 0)
+    || dateDiscovered(b) - dateDiscovered(a) || a.title.localeCompare(b.title,"de-AT"));
+  if (!results.some(job => job.id === selectedSuggestion)) selectedSuggestion = results[0]?.id ?? null;
+  const list = $("suggestion-list");
+  list.replaceChildren(el("p", "suggestion-counter", loading ? "Stellen werden geladen …" :
+     `${results.length} ${results.length === 1 ? "Stelle" : "Stellen"}`));
+  for (const job of results) {
+    const button = el("button", "suggestion-entry");
+    button.type = "button";
+    button.dataset.id = job.id;
+    button.setAttribute("aria-pressed", String(job.id === selectedSuggestion));
+    button.append(el("span", "suggestion-company", job.company), el("strong", "suggestion-title", job.title),
+      el("span", "suggestion-meta", [job.location, dateFormat.format(dateDiscovered(job))].filter(Boolean).join(" · ")),
+      fit(score(job), true));
+    button.addEventListener("click", () => {
+      selectedSuggestion = job.id;
+      for (const entry of list.querySelectorAll("button")) entry.setAttribute("aria-pressed", String(entry.dataset.id === job.id));
+      renderSuggestionDetail(job);
+      if (matchMedia("(max-width: 760px)").matches) {
+        $("suggestion-detail").focus({preventScroll:true});
+        $("suggestion-detail").scrollIntoView({block:"start"});
+      }
+    });
+    list.append(button);
+  }
+  renderSuggestionDetail(results.find(job => job.id === selectedSuggestion));
+}
+
+function switchView(view, focus = false) {
+  activeView = view;
+  for (const name of ["new", "board"]) {
+    const tab = $("tab-" + name);
+    const selected = name === activeView;
+    tab.setAttribute("aria-selected", String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    $(name + "-panel").hidden = !selected;
+    if (selected && focus) tab.focus();
+  }
+}
+
+for (const name of ["new", "board"]) {
+  const tab = $("tab-" + name);
+  tab.addEventListener("click", () => switchView(name));
+  tab.addEventListener("keydown", event => {
+    const destinations = {Home:"new", End:"board", ArrowLeft:name === "new"? "board":"new",
+      ArrowRight:name === "new"? "board":"new"};
+    if (!destinations[event.key]) return;
+    event.preventDefault();
+    switchView(destinations[event.key], true);
+  });
+}
+$("suggestion-search").addEventListener("input", renderSuggestions);
+$("min-fit").addEventListener("change", renderSuggestions);
+$("sort-suggestions").addEventListener("change", renderSuggestions);
 
 function openEditor(job = null) {
   editing = job;

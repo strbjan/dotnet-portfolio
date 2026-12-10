@@ -66,7 +66,9 @@ app.MapPut("/api/jobs/{id:guid}", (Guid id, JobInput input, BoardStore store) =>
         var now = DateTimeOffset.UtcNow;
         var history = old.Status == input.Status ? old.History :
             old.History.Append(new(old.Status, input.Status!, now)).ToArray();
-        rows[index] = saved = Rules.Make(input, id, history, now) with { ImportSource = old.ImportSource };
+        rows[index] = saved = Rules.Make(input, id, history, now) with {
+            ImportSource = old.ImportSource, DiscoveredAt = old.DiscoveredAt, Assessment = old.Assessment
+        };
         return true;
     });
     return saved is null ? Results.NotFound() : Results.Ok(saved);
