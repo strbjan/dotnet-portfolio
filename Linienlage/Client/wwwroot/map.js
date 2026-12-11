@@ -22,7 +22,7 @@
     let overviewBox = { ...base };
     let extent = defaultExtent;
     let zoom = 1;
-    let drag, pinch;
+    let drag, pinch, stationTap;
     const touches = new Map();
     let blockClickUntil = 0;
     let closeDetail = false;
@@ -194,7 +194,12 @@
         }
       } else if (!event.isPrimary || drag || pinch) return;
       blockClickUntil = 0;
+      stationTap = undefined;
       startDrag(id, x, y);
+      if (drag && event.pointerType === 'touch') {
+        drag.station = event.target.closest('.station');
+        drag.started = performance.now();
+      }
       if (event.pointerType === 'mouse') map.focus({ preventScroll: true });
     });
     map.addEventListener('pointermove', event => {
@@ -233,7 +238,19 @@
       if (!drag?.moving && !pinch) map.classList.remove('is-panning');
       if (map.hasPointerCapture(id)) map.releasePointerCapture(id);
     }
-    map.addEventListener('pointerup', end);
+    map.addEventListener('pointerup', event => {
+      const station = drag?.id === event.pointerId && !drag.moving && drag.station;
+      const tap = station && event.pointerType === 'touch' && performance.now() - drag.started < 500 &&
+        Math.hypot(event.clientX - drag.px, event.clientY - drag.py) < 6 &&
+        document.elementFromPoint(event.clientX, event.clientY)?.closest('.station') === station;
+      end(event);
+      if (tap) {
+        // Some browsers omit the generated click after a pinch. Activate a real
+        // stationary tap ourselves, but never handle its later native click twice.
+        stationTap = { station, until: performance.now() + 450 };
+        station.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      }
+    });
     map.addEventListener('pointercancel', end);
     map.addEventListener('lostpointercapture', event => {
       // Ignore the station losing its implicit capture when the SVG takes over.
@@ -243,7 +260,9 @@
       if (event.pointerType !== 'touch' && drag?.id === event.pointerId && !drag.moving) end(event);
     });
     map.addEventListener('click', event => {
-      if (event.detail === 0 || performance.now() > blockClickUntil) return;
+      const duplicateTap = event.isTrusted && event.detail > 0 &&
+        stationTap?.station === event.target.closest('.station') && performance.now() < stationTap.until;
+      if (!duplicateTap && (event.detail === 0 || performance.now() > blockClickUntil)) return;
       blockClickUntil = 0;
       event.preventDefault();
       event.stopImmediatePropagation();
