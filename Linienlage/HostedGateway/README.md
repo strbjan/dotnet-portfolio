@@ -41,3 +41,19 @@ The deploy script promotes a single validated version of the existing Worker
 and does not touch the custom domain or triggers. The routing endpoint sends
 only the two selected public station IDs to the official Wiener Linien EFA
 service. Published times may be schedule estimates; other endpoints stay unchanged.
+
+### Vienna address journeys
+
+The browser submits the two entered locations and (optionally) a departure time
+in Europe/Vienna to same-origin `POST /api/journey`. The Worker forwards only
+these route parameters to the [Wiener Linien Open Data EFA API](https://data.wien.gv.at/pdf/wiener-linien-routing.pdf),
+does not cache address searches, removes the upstream session/request envelope,
+and asks the user to confirm fuzzy or ambiguous matches. Vienna municipality
+codes on provider locations/stops limit the results to Vienna. For addresses
+without a precise house number, EFA supplies a location on the street.
+The existing GET contract remains limited to known public station IDs.
+
+Times may be scheduled, including when browsing up to seven days forward.
+Only provider-supplied path coordinates are drawn; no gaps are filled with
+guessed lines. The map uses the original Vienna street/water background and
+expands its route view for edge districts.

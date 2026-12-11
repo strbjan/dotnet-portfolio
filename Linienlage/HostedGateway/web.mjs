@@ -8,6 +8,7 @@ export function makeWeb(transit = gateway.fetch) {
     if(!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
     const origin=request.headers.get('Origin');
     if(origin!==null&&origin!==url.origin) return new Response(null,{status:403,headers:{'Cache-Control':'no-store'}});
+    if(request.method==='POST'&&url.pathname==='/api/journey')return journey(url,request);
     if(request.method!=='GET') return new Response(null,{status:405,headers:{'Allow':'GET','Cache-Control':'no-store'}});
     if(url.pathname==='/api/config'&&!url.search) return Response.json({live:true,desktop:false,journeys:true},
       {headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});

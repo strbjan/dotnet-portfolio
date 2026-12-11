@@ -1,7 +1,9 @@
 (() => {
   'use strict';
   const base = { x: 75, y: 197, w: 727, h: 661 };
-  const extent = { x: 32, y: 154, right: 845, bottom: 903 };
+  const defaultExtent = { x: 32, y: 154, right: 845, bottom: 903 };
+  // Citywide planning may include Vienna addresses beyond the original station crop.
+  const cityExtent = { x: -220, y: -70, right: 1088, bottom: 1010 };
   const scales = [1, 1.25, 1.6, 2, 2.5, 3.2];
   const initialized = new WeakSet();
   const fitters = new WeakMap();
@@ -17,6 +19,8 @@
     if (!map || !plus || !minus || !reset || !indicator) return;
     initialized.add(panel);
     let box = { ...base };
+    let overviewBox = { ...base };
+    let extent = defaultExtent;
     let zoom = 0;
     let drag;
     let blockClickUntil = 0;
@@ -33,27 +37,35 @@
     function change(amount) {
       const next = clamp(zoom + amount, 0, scales.length - 1);
       if (next === zoom) return;
-      const w = base.w / scales[next], h = base.h / scales[next];
+      const w = overviewBox.w / scales[next], h = overviewBox.h / scales[next];
       box = { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h };
       zoom = next;
       draw();
     }
 
     function overview() {
-      box = { ...base };
+      box = { ...overviewBox };
       zoom = 0;
       draw();
     }
 
     fitters.set(panel, points=>{
-      if(!Array.isArray(points)||points.length<2)return;
+      if(!Array.isArray(points)||points.length<2){
+        if(extent!==defaultExtent){extent=defaultExtent;overviewBox={...base};overview();}
+        return;
+      }
       const xx=points.map(p=>p[0]), yy=points.map(p=>p[1]);
       const left=Math.min(...xx), right=Math.max(...xx), top=Math.min(...yy), bottom=Math.max(...yy);
       if(![left,right,top,bottom].every(Number.isFinite))return;
-      const needW=right-left+86,needH=bottom-top+86;
+      extent=cityExtent;
+      const needW=right-left+86,needH=bottom-top+86, aspect=base.w/base.h;
+      const maxW=Math.min(extent.right-extent.x,(extent.bottom-extent.y)*aspect);
+      const overviewW=Math.min(maxW,Math.max(base.w,needW,needH*aspect));
+      const overviewH=overviewW/aspect;
+      overviewBox={x:(left+right-overviewW)/2,y:(top+bottom-overviewH)/2,w:overviewW,h:overviewH};
       let next=0;
-      for(let i=1;i<scales.length;i++) if(base.w/scales[i]>=needW&&base.h/scales[i]>=needH)next=i;
-      const w=base.w/scales[next], h=base.h/scales[next];
+      for(let i=1;i<scales.length;i++) if(overviewW/scales[i]>=needW&&overviewH/scales[i]>=needH)next=i;
+      const w=overviewW/scales[next], h=overviewH/scales[next];
       box={x:(left+right-w)/2,y:(top+bottom-h)/2,w,h};zoom=next;draw();
     });
 

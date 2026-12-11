@@ -45,3 +45,28 @@
 @media(min-width:901px){.journey-board .more-departures{display:none}}
 @media(max-width:900px){.workspace[data-view=journey] .map-panel{display:block}}
 @media(max-width:370px){.transit-nav button{font-size:.76rem;padding-inline:5px}}
+.journey-addresses{margin:12px 0;padding:7px;display:grid;gap:6px;border:1px solid var(--line);border-radius:8px;min-width:0}
+.journey-addresses legend{font-size:.77rem;padding-inline:5px;color:var(--dim)}
+.journey-addresses button{min-height:44px;text-align:left;overflow-wrap:anywhere}
+.journey-addresses small{margin-left:4px;color:var(--dim)}
+.journey-steps-title{display:flex;align-items:center;justify-content:space-between;margin-top:12px}
+.journey-steps-title h3{margin:0;font-size:1.04rem}
+.journey-legs .journey-step{display:grid;place-items:center;flex:0 0 25px;height:25px;border:1px solid var(--line);border-radius:50%;font-variant-numeric:tabular-nums;color:var(--dim)}
+.journey-step-content{display:grid;justify-items:start;gap:4px;min-width:0;overflow-wrap:anywhere}
+.journey-legs .journey-locate{margin-top:3px;min-height:40px;padding-inline:8px;font-size:.74rem;line-height:1.15}
+.journey-locate[aria-pressed=true]{border-color:var(--accent)}
+.journey-track.walk{stroke-dasharray:1 10}
+.journey-track.bus{stroke-dasharray:13 6}
+.journey-track.rail{stroke-dasharray:15 5 2 5}
+.journey-track.tram{stroke-dasharray:4 4}
+.journey-muted{opacity:.22}
+.route-key{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 11px;max-width:calc(100% - 24px)}
+.route-key span{white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
+.route-key i.legend-stroke{display:inline-block;width:11px;height:0;margin:0;border:0;border-top:3px solid var(--route);border-radius:0;background:transparent}
+.route-key i.legend-stroke.walk,.route-key i.legend-stroke.tram{border-top-style:dotted}
+.route-key i.legend-stroke.bus,.route-key i.legend-stroke.rail{border-top-style:dashed}
+.journey-time{margin-top:11px;font-size:.81rem;color:var(--dim)}
+.journey-time summary{cursor:pointer;padding:9px 3px;color:var(--text);font-weight:680}
+.journey-time label{display:block}
+.journey-time button{margin:8px 6px 0 0;min-height:36px}
+.journey-time small{display:block;margin-top:8px}
