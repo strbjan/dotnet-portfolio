@@ -21,12 +21,24 @@
     let box = { ...base };
     let overviewBox = { ...base };
     let extent = defaultExtent;
-    let zoom = 0;
-    let drag;
+    let zoom = 1;
+    let drag, pinch;
+    const touches = new Map();
     let blockClickUntil = 0;
     let closeDetail = false;
     let labelFrame = 0;
-    const maxZoom = () => extent === cityExtent ? scales.length-1 : 5;
+    const maxZoom = () => extent === cityExtent ? scales.at(-1) : 18;
+
+    // The SVG is letterboxed when the panel and viewBox have different aspect ratios.
+    function viewport() {
+      const rect = map.getBoundingClientRect();
+      const scale = Math.min(rect.width / box.w, rect.height / box.h);
+      return scale > 0 ? { scale, cx: rect.left + rect.width / 2, cy: rect.top + rect.height / 2 } : null;
+    }
+    function mapPoint(x, y, view) {
+      return { x: box.x + box.w / 2 + (x - view.cx) / view.scale,
+        y: box.y + box.h / 2 + (y - view.cy) / view.scale };
+    }
     const overlap = (a,b) => a.left-5 < b.right && a.right+5 > b.left && a.top-3 < b.bottom && a.bottom+3 > b.top;
 
     function placeLabels() {
@@ -64,23 +76,39 @@
       box.y = clamp(box.y, extent.y, extent.bottom - box.h);
       map.setAttribute('viewBox', [box.x, box.y, box.w, box.h].map(n => n.toFixed(3)).join(' '));
       plus.disabled = zoom >= maxZoom();
-      minus.disabled = zoom <= 0;
-      indicator.textContent = Math.round(scales[zoom] * 100) + ' %';
+      minus.disabled = zoom <= 1;
+      const percent = Math.round(zoom * 100) + ' %';
+      if (indicator.textContent !== percent) indicator.textContent = percent;
+      const thinning = clamp(Math.log2(zoom) / 4, 0, 1);
+      map.style.setProperty('--track-width', (4.6 - 3.05 * thinning).toFixed(2));
+      map.style.setProperty('--affected-width', (6.1 - 3.7 * thinning).toFixed(2));
+      map.style.setProperty('--metro-route-width', (3.25 - 0.9 * thinning).toFixed(2));
+      map.style.setProperty('--metro-halo-width', (6.5 - 1.65 * thinning).toFixed(2));
       requestLabels();
     }
 
-    function change(amount) {
-      const next = clamp(zoom + amount, 0, maxZoom());
-      if (next === zoom) return;
-      const w = overviewBox.w / scales[next], h = overviewBox.h / scales[next];
-      box = { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h };
-      zoom = next;
+    function zoomAt(value, x, y, anchor) {
+      const view = viewport();
+      if (!view) return;
+      zoom = clamp(value, 1, maxZoom());
+      const w = overviewBox.w / zoom, h = overviewBox.h / zoom;
+      const ratio = w / box.w;
+      const point = anchor ?? mapPoint(x, y, view);
+      box = { x: point.x - w / 2 - (x - view.cx) * ratio / view.scale,
+        y: point.y - h / 2 - (y - view.cy) * ratio / view.scale, w, h };
       draw();
+    }
+
+    function change(amount, x, y) {
+      const view = viewport();
+      if (!view) return;
+      const next = amount > 0 ? scales.find(n => n > zoom + 0.001) : scales.slice().reverse().find(n => n < zoom - 0.001);
+      zoomAt(next ?? (amount > 0 ? maxZoom() : 1), x ?? view.cx, y ?? view.cy);
     }
 
     function overview() {
       box = { ...overviewBox };
-      zoom = 0;
+      zoom = 1;
       draw();
     }
 
@@ -100,9 +128,9 @@
       const overviewH=overviewW/aspect;
       overviewBox={x:(left+right-overviewW)/2,y:(top+bottom-overviewH)/2,w:overviewW,h:overviewH};
       let next=0;
-      for(let i=1;i<=(walk?maxZoom():5);i++) if(overviewW/scales[i]>=needW&&overviewH/scales[i]>=needH)next=i;
+      for(let i=1;i<=(walk?scales.length-1:5);i++) if(overviewW/scales[i]>=needW&&overviewH/scales[i]>=needH)next=i;
       const w=overviewW/scales[next], h=overviewH/scales[next];
-      box={x:(left+right-w)/2,y:(top+bottom-h)/2,w,h};zoom=next;draw();
+      box={x:(left+right-w)/2,y:(top+bottom-h)/2,w,h};zoom=scales[next];draw();
     });
 
     plus.addEventListener('click', () => change(1));
@@ -124,23 +152,66 @@
       event.preventDefault();
     });
 
+    map.addEventListener('wheel', event => {
+      if (!event.deltaY || !viewport()) return;
+      const pixels = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? map.clientHeight : 1);
+      const next = clamp(zoom * Math.exp(clamp(-pixels * (event.ctrlKey ? 0.007 : 0.0025), -0.5, 0.5)), 1, maxZoom());
+      // Let ordinary page scrolling resume at the map zoom limits.
+      if (next === zoom && !event.ctrlKey) return;
+      event.preventDefault();
+      if (next !== zoom) zoomAt(next, event.clientX, event.clientY);
+    }, { passive: false });
+    map.addEventListener('dblclick', event => {
+      if (event.target.closest('.station')) return;
+      event.preventDefault();
+      change(event.shiftKey ? -1 : 1, event.clientX, event.clientY);
+    });
+
+    function startDrag(id, x, y, moving = false) {
+      const view = viewport();
+      if (!view) return;
+      drag = { id, px: x, py: y, x: box.x, y: box.y, pixelScale: view.scale, moving };
+    }
+    function pinchGeometry(ids) {
+      const [a, b] = ids.map(id => touches.get(id));
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2,
+        distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) };
+    }
     map.addEventListener('pointerdown', event => {
-      if (!event.isPrimary || event.button !== 0 || drag) return;
-      const rect = map.getBoundingClientRect();
-      const pixelScale = Math.min(rect.width / box.w, rect.height / box.h);
-      if (!Number.isFinite(pixelScale) || pixelScale <= 0) return;
+      if (event.button !== 0 || !viewport()) return;
+      const { pointerId: id, clientX: x, clientY: y } = event;
+      if (event.pointerType === 'touch') {
+        if (touches.size >= 2) return;
+        touches.set(id, { x, y });
+        if (touches.size === 2) {
+          const ids = [...touches.keys()];
+          const pair = pinchGeometry(ids);
+          pinch = { ids, distance: pair.distance, zoom, anchor: mapPoint(pair.x, pair.y, viewport()) };
+          drag = undefined;
+          for (const pointer of ids) map.setPointerCapture(pointer);
+          map.classList.add('is-panning');
+          return;
+        }
+      } else if (!event.isPrimary || drag || pinch) return;
       blockClickUntil = 0;
-      drag = { id: event.pointerId, px: event.clientX, py: event.clientY,
-        x: box.x, y: box.y, pixelScale, moving: false };
+      startDrag(id, x, y);
       if (event.pointerType === 'mouse') map.focus({ preventScroll: true });
     });
     map.addEventListener('pointermove', event => {
-      if (drag?.id !== event.pointerId) return;
-      const dx = event.clientX - drag.px, dy = event.clientY - drag.py;
+      const { pointerId: id, clientX: x, clientY: y } = event;
+      if (touches.has(id)) touches.set(id, { x, y });
+      if (pinch) {
+        if (!pinch.ids.includes(id)) return;
+        const pair = pinchGeometry(pinch.ids);
+        zoomAt(pinch.zoom * pair.distance / pinch.distance, pair.x, pair.y, pinch.anchor);
+        return;
+      }
+      if (drag?.id !== id) return;
+      const dx = x - drag.px, dy = y - drag.py;
       if (!drag.moving) {
         if (dx ** 2 + dy ** 2 < 36) return;
         drag.moving = true;
-        map.setPointerCapture(event.pointerId);
+        map.setPointerCapture(id);
         map.classList.add('is-panning');
       }
       box.x = drag.x - dx / drag.pixelScale;
@@ -148,21 +219,28 @@
       draw();
     });
     function end(event) {
-      if (drag?.id !== event.pointerId) return;
-      if (drag.moving) blockClickUntil = performance.now() + 450;
-      drag = undefined;
-      map.classList.remove('is-panning');
-      if (map.hasPointerCapture(event.pointerId)) map.releasePointerCapture(event.pointerId);
+      const id = event.pointerId;
+      touches.delete(id);
+      if (pinch?.ids.includes(id)) {
+        pinch = undefined;
+        blockClickUntil = performance.now() + 450;
+        const remaining = touches.entries().next().value;
+        if (remaining) startDrag(remaining[0], remaining[1].x, remaining[1].y, true);
+      } else if (drag?.id === id) {
+        if (drag.moving) blockClickUntil = performance.now() + 450;
+        drag = undefined;
+      }
+      if (!drag?.moving && !pinch) map.classList.remove('is-panning');
+      if (map.hasPointerCapture(id)) map.releasePointerCapture(id);
     }
     map.addEventListener('pointerup', end);
     map.addEventListener('pointercancel', end);
     map.addEventListener('lostpointercapture', event => {
-      // Moving capture from a touched station to the SVG bubbles the station's
-      // lostpointercapture event. Only the SVG losing its own capture ends a drag.
+      // Ignore the station losing its implicit capture when the SVG takes over.
       if (event.target === map) end(event);
     });
     map.addEventListener('pointerleave', event => {
-      if (drag?.id === event.pointerId && !drag.moving) end(event);
+      if (event.pointerType !== 'touch' && drag?.id === event.pointerId && !drag.moving) end(event);
     });
     map.addEventListener('click', event => {
       if (event.detail === 0 || performance.now() > blockClickUntil) return;

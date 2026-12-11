@@ -34,7 +34,7 @@ else
       <button class="outline" type="button" data-map-zoom="out" aria-label="Karte verkleinern">−</button>
       <button class="outline" type="button" data-map-zoom="reset" title="Karte zurücksetzen">Übersicht</button>
       <button class="outline" type="button" data-map-zoom="in" aria-label="Karte vergrößern">+</button>
-      <span class="map-zoom-level" aria-live="polite">100 %</span>
+      <span class="map-zoom-level">100 %</span>
     </div></div>
     <div class="line-filter" aria-label="Linienfilter">
       <button class="all" aria-pressed="@(lineFilter is null? "true" : "false")" @onclick="()=>Filter(null)">Alle Linien</button>
@@ -45,7 +45,7 @@ else
     </div>
     <div class="map-frame">
       <svg class="map" viewBox="75 197 727 661" tabindex="0" aria-label="Geografischer Ausschnitt mit ausgewählten Linien und Stationen" aria-describedby="map-controls-hint">
-        <desc id="map-controls-hint">Karte ziehen oder mit den Pfeiltasten verschieben. Mit Plus und Minus zoomen, mit Pos1 zurück zur Übersicht.</desc>
+        <desc id="map-controls-hint">Karte ziehen oder mit den Pfeiltasten verschieben. Mit Mausrad, Trackpad, zwei Fingern oder Plus und Minus zoomen. Mit Pos1 zurück zur Übersicht.</desc>
         <defs><pattern id="tiles" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" fill="none" stroke="#2c3b38" stroke-width=".65"/></pattern></defs>
         <rect x="-220" y="-70" width="1308" height="1170" fill="#152420"/>
         @if (showStreets)
@@ -107,9 +107,13 @@ else
         }
         @if (!(view=="journey"&&CurrentJourney is not null)&&Selected is { } mark)
         {
-          <g class="label" transform="@($"translate({Num(mark.Point[0]+12)} {Num(mark.Point[1]-11)})")">
-            <rect x="-5" y="-15" width="@Math.Min(185,mark.Name.Length*8+9)" height="22" rx="4" />
-            <text>@mark.Name</text>
+          <g class="label" transform="@($"translate({Num(mark.Point[0])} {Num(mark.Point[1])})")">
+            <g class="map-fixed-size">
+              <g transform="translate(12 -11)">
+                <rect x="-5" y="-15" width="@Math.Min(185,mark.Name.Length*8+9)" height="22" rx="4" />
+                <text>@mark.Name</text>
+              </g>
+            </g>
           </g>
         }
       </svg>
@@ -124,6 +128,7 @@ else
       }
       else {<span class="map-key"><i></i> Station gemeldet</span>}
     </div>
+    <p class="map-gesture-hint">Ziehen zum Verschieben · Mausrad, Trackpad oder zwei Finger zum Zoomen</p>
     <div class="map-foot"><span>@network.Lines.Length Linien · @network.Stations.Length Stationen</span><span>GTFS @network.Date · Linienauswahl · <a href="https://www.data.gv.at/datasets/ac4c2ac5-6be4-4471-bbf4-f09228f5db04?locale=de" title="Gewässernetz, Stehende Gewässer und Mehrzweckkarte · Stadt Wien / ViennaGIS · CC BY 4.0">Gewässer: Stadt Wien</a> · <a href="https://www.data.gv.at/datasets/1039ed7e-97fb-435f-b6cc-f6a105ba5e09?locale=de" title="GIP Straßengraph Wien · Stadt Wien / ViennaGIS · CC BY 4.0">Straßen: Stadt Wien</a></span></div>
   </section>
   <aside class="right-stack">
