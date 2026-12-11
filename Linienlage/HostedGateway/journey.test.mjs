@@ -14,7 +14,7 @@ test('queries only the official Vienna endpoint and returns route data without p
   assert.equal(url.searchParams.get('name_origin'),'60201198');
   assert.equal(url.searchParams.get('itdDate'),'20261212');
   assert.equal(url.searchParams.get('itdTime'),'00:30');
-  assert.equal(opts.redirect,'error');
+  assert.equal(opts.redirect,'manual');
   return fixture();
  },()=>Date.parse('2026-12-11T23:30:00Z'));
  const res=await Promise.all([run(request),run(request),run(request)]);
@@ -83,4 +83,15 @@ test('rejects malformed, arbitrary, oversized and invalid scheduling inputs with
   const req=addressRequest(from,to,dep);
   assert.equal((await run(new URL(req.url),req)).status,400);
  }
+});
+
+test('rejects upstream redirects without requesting their target',async()=>{
+ let calls=0;
+ const run=makeJourney(async(url,opts)=>{
+  calls++;
+  assert.equal(opts.redirect,'manual');
+  return new Response(null,{status:302,headers:{Location:'https://example.test/other'}});
+ });
+ assert.equal((await run(request)).status,502);
+ assert.equal(calls,1);
 });

@@ -85,7 +85,8 @@ export function makeJourney(fetcher = fetch, now = Date.now) {
           coordOutputFormat:'WGS84[DD.ddddd]',coordListOutputFormat:'list'});
         if(from.type==='any'){q.searchParams.set('place_origin','Wien');q.searchParams.set('anyObjFilter_origin',from.mask);}
         if(to.type==='any'){q.searchParams.set('place_destination','Wien');q.searchParams.set('anyObjFilter_destination',to.mask);}
-        const r=await fetcher(q,{redirect:'error',signal:AbortSignal.timeout(8500),headers:{Accept:'application/xml, text/xml'}});
+        // Reject redirects explicitly: Workers with this compatibility date do not support redirect:'error'.
+        const r=await fetcher(q,{redirect:'manual',signal:AbortSignal.timeout(8500),headers:{Accept:'application/xml, text/xml'}});
         if(!r.ok||!r.body||!/(text|application)\/xml/i.test(r.headers.get('content-type')||'')||Number(r.headers.get('content-length'))>cap)return error(502);
         const decoder=new TextDecoder('utf-8',{fatal:true});
         const reader=r.body.getReader();
