@@ -12,6 +12,7 @@ test('queries only the official Vienna endpoint and returns route data without p
   assert.equal(url.origin,'https://www.wienerlinien.at');
   assert.equal(url.pathname,'/ogd_routing/XML_TRIP_REQUEST2');
   assert.equal(url.searchParams.get('name_origin'),'60201198');
+  assert.equal(url.searchParams.get('coordListOutputFormat'),'string');
   assert.equal(url.searchParams.get('itdDate'),'20261212');
   assert.equal(url.searchParams.get('itdTime'),'00:30');
   assert.equal(opts.redirect,'manual');

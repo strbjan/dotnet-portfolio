@@ -95,9 +95,9 @@ else
       @if(view=="journey"&&CurrentJourney is { } mappedRoute)
       {
         <div class="map-key route-key" aria-label="Kartenlegende"><span>A Start · B Ziel</span>
-          @foreach(var leg in mappedRoute.Legs.Where(x=>x.Points.Length>=2).DistinctBy(x=>x.Mode))
+          @foreach(var leg in mappedRoute.Legs.Where(x=>x.Points.Length>=2).DistinctBy(x=>(x.Mode, x.Mode==JourneyMode.Metro ? MetroLineId(x.Line) : "")))
           {
-            <span><i class="legend-stroke @ModeClass(leg.Mode)" style="@($"--route:{RouteColor(leg)}")"></i> @ModeLabel(leg.Mode)</span>
+            <span><i class="legend-stroke @ModeClass(leg.Mode)" style="@($"--route:{RouteColor(leg)}")"></i> @(leg.Mode==JourneyMode.Metro&&MetroLineId(leg.Line) is { } metro ? metro : ModeLabel(leg.Mode))</span>
           }
         </div>
       }
@@ -112,21 +112,58 @@ else
         <div class="bar"><div><p class="kicker">VERBINDUNGSSUCHE</p><h2>Von wo nach wo?</h2></div></div>
         <form class="journey-form" @onsubmit="FindJourney" @onsubmit:preventDefault>
           <div class="journey-fields">
-            <label for="journey-start">Start<input id="journey-start" class="transit-input" maxlength="100" list="journey-stations"
-              placeholder="z. B. Kärntner Straße 1" autocomplete="off" value="@journeyStart"
-              @onfocus='()=>focusedStop="start"' @oninput='e=>JourneyInput("start",e)' /></label>
-            <button type="button" class="outline journey-swap" aria-label="Start und Ziel tauschen" title="Start und Ziel tauschen" @onclick="SwapJourney">⇅</button>
-            <label for="journey-end">Ziel<input id="journey-end" class="transit-input" maxlength="100" list="journey-stations"
-              placeholder="z. B. Mariahilfer Straße 42" autocomplete="off" value="@journeyEnd"
-              @onfocus='()=>focusedStop="end"' @oninput='e=>JourneyInput("end",e)' /></label>
+            @foreach(var (which,label,example) in new[]{("start","Start","Kärntner Straße 1"),("end","Ziel","Mariahilfer Straße 42")})
+            {
+              @if(which=="end")
+              {
+                <button type="button" class="outline journey-swap" aria-label="Start und Ziel tauschen" title="Start und Ziel tauschen" @onclick="SwapJourney">⇅</button>
+              }
+              var fieldId=$"journey-{which}";
+              var confirmed=which=="start"?startConfirmed:endConfirmed;
+              <div class="journey-field">
+                <label for="@fieldId"><span>@label</span>
+                  <input id="@fieldId" class="transit-input" maxlength="100" placeholder="@($"z. B. {example}")"
+                    autocomplete="off" value="@(which=="start"?journeyStart:journeyEnd)"
+                    @onfocus="()=>JourneyFocus(which)" @oninput="e=>JourneyInput(which,e)" @onkeydown="JourneyKey" />
+                </label>
+                @if(confirmed is not null)
+                {
+                  <small class="journey-confirmed">✓ @confirmed.District</small>
+                }
+                @if(focusedStop==which)
+                {
+                  var matches=JourneyMatches;
+                  @if(matches.Length>0||addressMatches.Length>0)
+                  {
+                    <div class="station-results journey-station-results" role="group" aria-label="@($"{label}: Haltestellen und Adressen")">
+                      @foreach(var s in matches)
+                      {
+                        <button type="button" class="outline" @onclick="()=>PickJourneyStop(s.Name)">
+                          <span>@s.Name</span>
+                          <span class="journey-badges">
+                            @foreach(var line in s.Lines)
+                            {
+                              @if(MetroColor(line) is { } color)
+                              {
+                                <span class="journey-badge" style="@($"--route:{color}")">@MetroLineId(line)</span>
+                              }
+                              else {<small>@line</small>}
+                            }
+                          </span>
+                        </button>
+                      }
+                      @foreach(var address in addressMatches)
+                      {
+                        <button type="button" class="outline journey-address-option" @onclick="()=>PickSuggestion(which,address)">
+                          <span>@address.Label</span><small>@address.District</small>
+                        </button>
+                      }
+                    </div>
+                  }
+                }
+              </div>
+            }
           </div>
-          <datalist id="journey-stations">@foreach(var s in network.Stations.OrderBy(s=>s.Name)){<option value="@s.Name" />}</datalist>
-          @if(JourneyMatches.Length>0)
-          {
-            <div class="station-results" aria-label="Passende Routen-Haltestellen">
-              @foreach(var s in JourneyMatches){<button type="button" class="outline" @onclick="()=>PickJourneyStop(s.Name)">@s.Name <small>@string.Join(" · ",s.Lines)</small></button>}
-            </div>
-          }
           @foreach(var (label,choices,which) in new[]{("Start",startChoices,"start"),("Ziel",endChoices,"end")})
           {
             @if(choices.Length>0)
@@ -152,7 +189,7 @@ else
           </details>
           <button type="submit" class="primary journey-submit" disabled="@routing">@(routing?"Verbindungen werden gesucht …":"Verbindungen suchen")</button>
         </form>
-        <p class="plan-hint">Adressen, Straßen und Haltestellen in Wien. Mit Hausnummer wird der Fußweg genauer. Die Eingaben gehen erst bei der Suche an Wiener Linien. Zeiten können Planwerte sein.</p>
+        <p class="plan-hint">Adressen, Straßen und Haltestellen in Wien. Mit Hausnummer wird der Fußweg genauer. Für Adressvorschläge wird die Eingabe bei der Stadt Wien nachgeschlagen. Die Verbindungssuche nutzt Wiener Linien. Zeiten können Planwerte sein.</p>
         @if(journeyNotice is { } msg){<p class="notice" role="status">@msg</p>}
         @if(CurrentJourney is { } trip)
         {
@@ -163,6 +200,15 @@ else
               <button type="button" class="outline" aria-pressed="@Choice(index==journeyIndex)" @onclick="()=>SelectJourney(index)">
                 <strong>@TripClock(item.Departure) → @TripClock(item.Arrival)</strong>
                 <small>@((int)(item.Arrival-item.Departure).TotalMinutes) min · @(item.Legs.All(x=>x.Walk)?"Zu Fuß":item.Transfers==0?"Direkt":$"{item.Transfers}× umsteigen")</small>
+                <span class="journey-badges">
+                  @foreach(var line in item.Legs.Where(x=>x.Mode==JourneyMode.Metro).Select(x=>MetroLineId(x.Line)).OfType<string>().Distinct())
+                  {
+                    @if(MetroColor(line) is { } color)
+                    {
+                      <span class="journey-badge" style="@($"--route:{color}")">@line</span>
+                    }
+                  }
+                </span>
               </button>
             }
           </div>
@@ -194,7 +240,7 @@ else
           @if(trip.Legs.Any(l=>l.Points.Length<2)){<small class="stamp">Abschnitte ohne Streckenkoordinaten stehen nur in der Liste.</small>}
           <button type="button" class="outline more-departures" @onclick="ShowJourneyMap">Karte anzeigen ↓</button>
         }
-        <small class="stamp">Verbindungen und Streckenverlauf: <a href="https://data.wien.gv.at/pdf/wiener-linien-routing.pdf">Wiener Linien · Open Data</a></small>
+        <small class="stamp">Verbindungen und Streckenverlauf: <a href="https://data.wien.gv.at/pdf/wiener-linien-routing.pdf">Wiener Linien · Open Data</a> · Adressen: <a href="https://digitales.wien.gv.at/open-data/geowebservices/">Stadt Wien / ViennaGIS</a></small>
       </section>
     }
     <section class="panel board" hidden="@(view!="alerts")">
@@ -333,7 +379,7 @@ else
         ? departures.Items.OrderBy(d=>d.Planned??d.Realtime).Take(20)
         : departures.Items.Take(showAllDepartures?20:8);
     private static string Choice(bool enabled)=>enabled?"true":"false";
-    private void Show(string tab) {view=tab;if(tab=="plans")Filter(planLineId); if(tab=="journey")Filter(null); fitJourney=true;}
+    private void Show(string tab) {if(tab!="journey")CloseSuggestions();view=tab;if(tab=="plans")Filter(planLineId); if(tab=="journey")Filter(null); fitJourney=true;}
     private async Task SelectResult(int id){stationQuery="";await Select(id);}
     private async Task OpenStop(int id){Show("departures");await SelectResult(id);}
     private void AlertLineChanged(ChangeEventArgs e){var id=e.Value?.ToString();Filter(string.IsNullOrEmpty(id)?null:id);}
@@ -357,6 +403,11 @@ else
     private int journeyRequest,journeyIndex,focusLeg=-1;
     private JourneyPoint? startPoint,endPoint;
     private JourneyChoice[] startChoices=[],endChoices=[];
+    private sealed record AddressSuggestion(string Label,string District,JourneyPoint Point);
+    private sealed record AddressResult(AddressSuggestion[] Choices);
+    private AddressSuggestion? startConfirmed,endConfirmed;
+    private AddressSuggestion[] addressMatches=[];
+    private CancellationTokenSource? addressLookup;
     private Journey[] journeys=[];
     private Journey? CurrentJourney=>journeys.ElementAtOrDefault(journeyIndex);
     private sealed record Pin(string Label,double[] Point);
@@ -374,44 +425,102 @@ else
         get
         {
             var term=focusedStop switch {"start"=>journeyStart.Trim(),"end"=>journeyEnd.Trim(),_=>""};
-            if(term.Length<2||ResolveStation(term) is not null||network is null)return [];
+            if(term.Length<2||network is null)return [];
             return network.Stations.Where(s=>StationCompare.IndexOf(s.Name,term,StationOptions)>=0)
-                .OrderByDescending(s=>StationCompare.IsPrefix(s.Name,term,StationOptions)).ThenBy(s=>s.Name).Take(5).ToArray();
+                .OrderByDescending(s=>StationCompare.Compare(s.Name,term,StationOptions)==0)
+                .ThenByDescending(s=>StationCompare.IsPrefix(s.Name,term,StationOptions)).ThenBy(s=>s.Name).Take(5).ToArray();
         }
     }
     private const CompareOptions StationOptions=CompareOptions.IgnoreCase|CompareOptions.IgnoreNonSpace;
     private static CompareInfo StationCompare=>CultureInfo.GetCultureInfo("de-AT").CompareInfo;
     private Station? ResolveStation(string input)=>network?.Stations.FirstOrDefault(s=>StationCompare.Compare(s.Name,input.Trim(),StationOptions)==0);
-    private void JourneyInput(string which,ChangeEventArgs e)
+    private Task JourneyFocus(string which)
+    {
+        if(focusedStop==which)return Task.CompletedTask;
+        CloseSuggestions();
+        focusedStop=which;
+        return FindAddresses(which,which=="start"?journeyStart:journeyEnd);
+    }
+    private void JourneyKey(KeyboardEventArgs args)
+    {
+        if(args.Key=="Escape")CloseSuggestions();
+    }
+    private async Task JourneyInput(string which,ChangeEventArgs e)
     {
         var next=e.Value?.ToString()??"";
-        if(which=="start"){journeyStart=next;startPoint=null;startChoices=[];}
-        else{journeyEnd=next;endPoint=null;endChoices=[];}
-        focusedStop=which; ClearJourney();
+        if(which=="start"){journeyStart=next;startPoint=null;startChoices=[];startConfirmed=null;}
+        else{journeyEnd=next;endPoint=null;endChoices=[];endConfirmed=null;}
+        CloseSuggestions();
+        focusedStop=which;
+        ClearJourney();
+        await FindAddresses(which,next);
+    }
+    private async Task FindAddresses(string which,string input)
+    {
+        var term=input.Trim();
+        if(term.Length<4||term.Length>100||ResolveStation(term) is not null||
+           (which=="start"?startPoint:endPoint) is not null||JourneyMatches.Length>0&&!term.Any(char.IsAsciiDigit))
+            return;
+        using var lookup=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        addressLookup=lookup;
+        lookup.CancelAfter(TimeSpan.FromSeconds(6));
+        try
+        {
+            await Task.Delay(320,lookup.Token);
+            using var response=await Http.PostAsJsonAsync("api/address",new {query=term},lookup.Token);
+            if(!response.IsSuccessStatusCode)return;
+            var found=await response.Content.ReadFromJsonAsync<AddressResult>(cancellationToken:lookup.Token);
+            if(addressLookup==lookup&&!lookup.IsCancellationRequested&&focusedStop==which)
+                addressMatches=(found?.Choices??[]).Where(x=>x.Point?.Type=="coord"&&!string.IsNullOrWhiteSpace(x.Label)&&!string.IsNullOrWhiteSpace(x.District)).Take(5).ToArray();
+        }
+        catch(OperationCanceledException) { }
+        catch(HttpRequestException) { }
+        catch(System.Text.Json.JsonException) { }
+        finally { if(addressLookup==lookup)addressLookup=null; }
+    }
+    private void CloseSuggestions()
+    {
+        addressLookup?.Cancel();
+        addressLookup=null;
+        addressMatches=[];
+        focusedStop="";
     }
     private void PickJourneyStop(string name)
     {
-        if(focusedStop=="start"){journeyStart=name;startPoint=null;startChoices=[];}
-        else{journeyEnd=name;endPoint=null;endChoices=[];}
-        focusedStop=""; ClearJourney();
+        if(focusedStop=="start"){journeyStart=name;startPoint=null;startChoices=[];startConfirmed=null;}
+        else{journeyEnd=name;endPoint=null;endChoices=[];endConfirmed=null;}
+        CloseSuggestions(); ClearJourney();
+    }
+    private void PickSuggestion(string which,AddressSuggestion suggestion)
+    {
+        PickAddress(which,new(suggestion.Label,"Adresse",suggestion.Point));
+        if(which=="start")startConfirmed=suggestion;
+        else endConfirmed=suggestion;
     }
     private void PickAddress(string which,JourneyChoice choice)
     {
-        if(which=="start"){journeyStart=choice.Label;startPoint=choice.Point;startChoices=[];}
-        else{journeyEnd=choice.Label;endPoint=choice.Point;endChoices=[];}
-        focusedStop=""; ClearJourney();
+        if(which=="start"){journeyStart=choice.Label;startPoint=choice.Point;startChoices=[];startConfirmed=null;}
+        else{journeyEnd=choice.Label;endPoint=choice.Point;endChoices=[];endConfirmed=null;}
+        CloseSuggestions(); ClearJourney();
     }
     private void SwapJourney()
     {
         (journeyStart,journeyEnd)=(journeyEnd,journeyStart);
         (startPoint,endPoint)=(endPoint,startPoint);
         (startChoices,endChoices)=(endChoices,startChoices);
-        focusedStop="";ClearJourney();
+        (startConfirmed,endConfirmed)=(endConfirmed,startConfirmed);
+        CloseSuggestions();ClearJourney();
     }
     private void ClearJourney(){journeyRequest++;journeys=[];journeyIndex=0;focusLeg=-1;journeyNotice=null;routing=false;fitJourney=true;}
+    private static string? MetroLineId(string line)=>line.Trim().ToUpperInvariant() switch
+    {
+        "U1"=>"U1", "U2"=>"U2", "U3"=>"U3", "U4"=>"U4", "U6"=>"U6", _=>null
+    };
+    private string? MetroColor(string line)=>MetroLineId(line) is { } id
+        ? network?.Lines.FirstOrDefault(r=>r.Id==id)?.Color : null;
     private string RouteColor(JourneyLeg leg)=>leg.Mode switch
     {
-        JourneyMode.Metro=>network?.Lines.FirstOrDefault(r=>r.Id==leg.Line)?.Color??"#a5c1f3",
+        JourneyMode.Metro=>MetroColor(leg.Line)??"#a5c1f3",
         JourneyMode.Tram=>"#ff9cab", JourneyMode.Bus=>"#79dbec", JourneyMode.Walk=>"#fff0bb",
         JourneyMode.Rail=>"#b9a2ff", _=>"#c7d7f0"
     };
@@ -432,7 +541,7 @@ else
     private async Task FindJourney()
     {
         if(!routeEnabled||demo||routing)return;
-        focusedStop="";
+        CloseSuggestions();
         ClearJourney();
         var from=journeyStart.Trim();var to=journeyEnd.Trim();
         if(from.Length<2||to.Length<2){journeyNotice="Gib für Start und Ziel eine Adresse, Straße oder Haltestelle ein.";return;}

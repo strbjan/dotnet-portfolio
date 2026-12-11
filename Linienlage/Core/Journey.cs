@@ -109,8 +109,11 @@ public static class JourneyReader
                 double[][] points=[];
                 if(path?.Element("coordEllipsoid")?.Value=="WGS84"&&path.Element("coordType")?.Value=="GEO_DECIMAL")
                 {
-                    var pathPoints=path.Descendants("itdCoordinateBaseElem").Take(2501)
-                        .Select(el=>Point(el.Element("x")?.Value,el.Element("y")?.Value)).ToArray();
+                    var compact=path.Element("itdCoordinateString");
+                    var pathPoints=compact is null
+                        ? path.Descendants("itdCoordinateBaseElem").Take(2501)
+                            .Select(el=>Point(el.Element("x")?.Value,el.Element("y")?.Value)).ToArray()
+                        : CompactPoints(compact);
                     if(pathPoints.Length<=2500&&pathPoints.All(p=>p is not null))points=pathPoints.OfType<double[]>().ToArray();
                 }
                 var from=Attr(a,"nameWO"); if(from.Length==0)from=Attr(a,"name");
@@ -125,6 +128,18 @@ public static class JourneyReader
         }
         return routes.GroupBy(x=>(x.Departure,x.Arrival,string.Join("/",x.Legs.Select(l=>l.Line))))
             .Select(g=>g.First()).OrderBy(x=>x.Arrival).ThenBy(x=>x.Departure).Take(3).ToArray();
+    }
+
+    private static double[]?[] CompactPoints(XElement node)
+    {
+        if(Attr(node,"decimal")!="."||Attr(node,"cs")!=","||Attr(node,"format")!="x,y")return [];
+        var pairs=node.Value.Split((char[]?)null,2501,StringSplitOptions.RemoveEmptyEntries);
+        if(pairs.Length>=2501)return [];
+        return pairs.Select(p=>
+        {
+            var values=p.Split(',',3);
+            return values.Length==2?Point(values[0],values[1]):null;
+        }).ToArray();
     }
 
     private static JourneyMode? ReadMode(XElement part,XElement? means)

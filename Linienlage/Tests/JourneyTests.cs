@@ -52,6 +52,20 @@ public sealed class JourneyTests
     }
 
     [Fact]
+    public void ReadsOfficialCompactCoordinateStringsWithoutBridgingInvalidPairs()
+    {
+        const string prefix="""<itdPathCoordinates><coordEllipsoid>WGS84</coordEllipsoid><coordType>GEO_DECIMAL</coordType><itdCoordinateString decimal="." cs="," ts="&amp;#x20;" format="x,y">""";
+        const string suffix="</itdCoordinateString></itdPathCoordinates>";
+        JourneyLeg Parse(string coordinates)
+        {
+            var result=JourneyReader.ReadAddress(Response(Leg(1,"motType='2' shortname='U3'",path:prefix+coordinates+suffix)),A,B,Now);
+            return Assert.Single(Assert.Single(result.Trips).Legs);
+        }
+        Assert.Equal(2,Parse("16.371949,48.207745 16.393122,48.252960").Points.Length);
+        Assert.Empty(Parse("16.371949,48.207745 invalid 16.393122,48.252960").Points);
+    }
+
+    [Fact]
     public void MissingGeometryIsNotInventedAndMalformedPathIsNotConnectedAcrossAGap()
     {
         var result=JourneyReader.ReadAddress(Response(Leg(1,"motType='2' shortname='U3'",path:Path.Replace("48.207745","bogus"))),A,B,Now);

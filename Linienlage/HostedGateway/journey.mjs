@@ -82,7 +82,7 @@ export function makeJourney(fetcher = fetch, now = Date.now) {
         q.search=new URLSearchParams({language:'de',locationServerActive:'1',type_origin:from.type,name_origin:from.value,
           type_destination:to.type,name_destination:to.value,itdDate:when.slice(0,10).replace(/-/g,""),
           itdTime:when.slice(11),itdTripDateTimeDepArr:'dep',calcNumberOfTrips:'3',useRealtime:'1',
-          coordOutputFormat:'WGS84[DD.ddddd]',coordListOutputFormat:'list'});
+          coordOutputFormat:'WGS84[DD.ddddd]',coordListOutputFormat:'string'});
         if(from.type==='any'){q.searchParams.set('place_origin','Wien');q.searchParams.set('anyObjFilter_origin',from.mask);}
         if(to.type==='any'){q.searchParams.set('place_destination','Wien');q.searchParams.set('anyObjFilter_destination',to.mask);}
         // Reject redirects explicitly: Workers with this compatibility date do not support redirect:'error'.

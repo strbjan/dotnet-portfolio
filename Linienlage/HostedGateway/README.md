@@ -57,3 +57,12 @@ Times may be scheduled, including when browsing up to seven days forward.
 Only provider-supplied path coordinates are drawn; no gaps are filled with
 guessed lines. The map uses the original Vienna street/water background and
 expands its route view for edge districts.
+
+Autocomplete uses same-origin `POST /api/address` with `{"query":"Hohlw"}`.
+Address suggestions come from the public ViennaGIS address service; only
+canonical names, confirmed municipal districts and WGS84 points within Vienna
+are returned. Queries are not logged or cached by this app. Datenquelle:
+Stadt Wien – [data.wien.gv.at](https://data.wien.gv.at/).
+
+The journey endpoint requests EFA's compact coordinate string format to fit
+full sets of real vehicle/walking shapes within the response budget.
