@@ -66,3 +66,9 @@ Stadt Wien – [data.wien.gv.at](https://data.wien.gv.at/).
 
 The journey endpoint requests EFA's compact coordinate string format to fit
 full sets of real vehicle/walking shapes within the response budget.
+
+Walking guidance uses EFA's own `itdITPathDescription` street, turn and path
+indices where available. Street labels are anchored to those route vertices
+and shown only in the close walking view; no additional map service receives
+route locations. An incomplete path remains visible in the list without
+invented map geometry.

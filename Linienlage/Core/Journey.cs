@@ -9,10 +9,12 @@ public sealed record JourneyChoice(string Label,string Kind,JourneyPoint Point);
 public sealed record JourneyAddressResult(Journey[] Trips,JourneyChoice[] StartChoices,JourneyChoice[] EndChoices,
     bool MissingStart,bool MissingEnd);
 public enum JourneyMode { Walk, Metro, Tram, Bus, Rail, Transit }
+public sealed record JourneyWalkStep(string Name,string Action,int? Meters,int? FromIndex,int? ToIndex);
 public sealed record JourneyLeg(string Line,string Direction,string From,string To,DateTime Departure,DateTime Arrival,
     DateTime? ScheduledDeparture,JourneyMode Mode,double[][] Points,double[]? StartPoint,double[]? EndPoint,int? Meters)
 {
     public bool Walk=>Mode==JourneyMode.Walk;
+    public JourneyWalkStep[] WalkSteps { get; init; }=[];
 }
 public sealed record Journey(JourneyLeg[] Legs)
 {
@@ -122,7 +124,8 @@ public static class JourneyReader
                 var to=Attr(b,"nameWO"); if(to.Length==0)to=Attr(b,"name");
                 var meters=int.TryParse(Attr(part,"distance"),out var n)&&n is >=0 and <=100000?n:(int?)null;
                 legs.Add(new(line,Attr(means,"destination"),Clean(from),Clean(to),dep,arr,ReadTime(a.Element("itdDateTimeTarget")),
-                    mode.Value,points,Point(Attr(a,"x"),Attr(a,"y")),Point(Attr(b,"x"),Attr(b,"y")),meters));
+                    mode.Value,points,Point(Attr(a,"x"),Attr(a,"y")),Point(Attr(b,"x"),Attr(b,"y")),meters)
+                    {WalkSteps=walk?ReadWalkSteps(part,points.Length):[]});
             }
             if(legs.Count>0&&legs[0].Departure>=nowVienna.AddMinutes(-1)&&
                legs.Skip(1).Select((leg,i)=>leg.Departure>=legs[i].Arrival).All(x=>x))
@@ -130,6 +133,41 @@ public static class JourneyReader
         }
         return routes.GroupBy(x=>(x.Departure,x.Arrival,string.Join("/",x.Legs.Select(l=>l.Line))))
             .Select(g=>g.First()).OrderBy(x=>x.Arrival).ThenBy(x=>x.Departure).Take(3).ToArray();
+    }
+
+    private static JourneyWalkStep[] ReadWalkSteps(XElement part,int points)
+    {
+        var entries=part.Element("itdITPathDescription")?.Element("itdITPathDescriptionList")?.Elements("itdITPathDescriptionElem");
+        if(entries is null)return [];
+        var steps=new List<JourneyWalkStep>();
+        foreach(var entry in entries.Take(80))
+        {
+            var name=Clean(entry.Element("streetname")?.Value??"");
+            if(name.Length>100||name.Any(char.IsControl))continue;
+            var move=entry.Element("turningManoeuvre")?.Value;
+            var rawDirection=entry.Element("turnDirection")?.Value;
+            var action=move switch
+            {
+                "TURN"=>rawDirection switch { "LEFT"=>"Links", "SLIGHT_LEFT"=>"Leicht links",
+                    "RIGHT"=>"Rechts", "SLIGHT_RIGHT"=>"Leicht rechts", _=>"" },
+                "KEEP" when rawDirection=="STRAIGHT"=>"Geradeaus",
+                "ORIGIN"=>"Start",
+                _=>""
+            };
+            if(name.Length==0&&action.Length==0)continue;
+            int? d=int.TryParse(entry.Element("distance")?.Value,NumberStyles.None,CultureInfo.InvariantCulture,out var m)&&m is >=0 and <=100000?m:null;
+            int? a=null,b=null;
+            if(int.TryParse(entry.Element("fromPathCoordIdx")?.Value,NumberStyles.None,CultureInfo.InvariantCulture,out var from)&&
+               int.TryParse(entry.Element("toPathCoordIdx")?.Value,NumberStyles.None,CultureInfo.InvariantCulture,out var to)&&
+               from>=0&&to<points&&from<to){a=from;b=to;}
+            var last=steps.LastOrDefault();
+            if(last is not null&&move=="KEEP"&&name.Length>0&&last.Name==name&&last.ToIndex is not null&&last.ToIndex==a)
+            {
+                steps[^1]=last with { ToIndex=b, Meters=last.Meters is { } prev&&d is { } next ? prev+next : null};
+            }
+            else steps.Add(new(name,action,d,a,b));
+        }
+        return steps.ToArray();
     }
 
     private static double[]?[] CompactPoints(XElement node)

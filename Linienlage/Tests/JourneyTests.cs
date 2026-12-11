@@ -75,6 +75,24 @@ public sealed class JourneyTests
     }
 
     [Fact]
+    public void ReadsOfficialFootDirectionsAndDoesNotInventInvalidGeometry()
+    {
+        const string directions="""
+         <itdITPathDescription><itdITPathDescriptionList>
+          <itdITPathDescriptionElem><streetname>Obere Bahngasse</streetname><turningManoeuvre>TURN</turningManoeuvre><turnDirection>LEFT</turnDirection><distance>95</distance><fromPathCoordIdx>0</fromPathCoordIdx><toPathCoordIdx>1</toPathCoordIdx></itdITPathDescriptionElem>
+          <itdITPathDescriptionElem><streetname>Fasangasse</streetname><turningManoeuvre>TURN</turningManoeuvre><turnDirection>SLIGHT_RIGHT</turnDirection><distance>39</distance><fromPathCoordIdx>1</fromPathCoordIdx><toPathCoordIdx>99</toPathCoordIdx></itdITPathDescriptionElem>
+          <itdITPathDescriptionElem><streetname>Einstieg U-Bahn</streetname><turningManoeuvre>ENTER</turningManoeuvre><turnDirection>UNKNOWN</turnDirection><distance>0</distance><fromPathCoordIdx>1</fromPathCoordIdx><toPathCoordIdx>1</toPathCoordIdx></itdITPathDescriptionElem>
+         </itdITPathDescriptionList></itdITPathDescription>
+         """;
+        var leg=Leg(1,"type='100' productName='Fussweg'").Replace("</itdPartialRoute>",directions+"</itdPartialRoute>");
+        var read=Assert.Single(Assert.Single(JourneyReader.ReadAddress(Response(leg),A,B,Now).Trips).Legs);
+        Assert.Equal(3,read.WalkSteps.Length);
+        Assert.Equal(new JourneyWalkStep("Obere Bahngasse","Links",95,0,1),read.WalkSteps[0]);
+        Assert.Equal(new JourneyWalkStep("Fasangasse","Leicht rechts",39,null,null),read.WalkSteps[1]);
+        Assert.Equal("",read.WalkSteps[2].Action);
+    }
+
+    [Fact]
     public void MissingGeometryIsNotInventedAndMalformedPathIsNotConnectedAcrossAGap()
     {
         var result=JourneyReader.ReadAddress(Response(Leg(1,"motType='2' shortname='U3'",path:Path.Replace("48.207745","bogus"))),A,B,Now);

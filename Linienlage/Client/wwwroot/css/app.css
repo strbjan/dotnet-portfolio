@@ -86,3 +86,29 @@
 .journey-station-results button.journey-address-option{align-items:flex-start}
 .journey-address-option span{overflow-wrap:anywhere}
 .journey-confirmed{display:block;margin:5px 0 0;color:var(--dim);font-size:.77rem;overflow-wrap:anywhere}
+
+/* The trace follows real EFA vertices, but stroke and label sizes are screen-space. */
+.journey-halo,.journey-track,.journey-street-focus{vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round;fill:none;pointer-events:none}
+.journey-halo{stroke-width:6.5;stroke:#0f141b;opacity:.92}
+.journey-track{stroke-width:3.25}
+.journey-track.walk,.journey-halo.walk{stroke-dasharray:1 7}
+.journey-track.bus{stroke-dasharray:9 4}
+.journey-track.rail{stroke-dasharray:11 4 2 4}
+.journey-track.tram{stroke-dasharray:4 4}
+.journey-street-focus{stroke:#fff1b7;stroke-width:3.8}
+.map-fixed-size{transform:scale(var(--map-unit,1));pointer-events:none}
+.journey-pin{stroke-width:1.6}
+.journey-pin-label{font-size:10px}
+.street-map-label{visibility:hidden}
+.street-map-label[data-label-visible]{visibility:visible}
+.street-map-label circle{fill:#fff0bb;stroke:#10161e;stroke-width:1}
+.street-map-label text{fill:#fff5d8;stroke:#141922;stroke-width:3;paint-order:stroke;stroke-linejoin:round;font:700 11px system-ui;text-anchor:middle}
+.street-map-label[data-priority="2"] text{fill:#fff;font-size:12px}
+.walk-guide{box-sizing:border-box;width:100%;margin-top:5px;border:1px solid var(--line);border-radius:8px;min-width:0}
+.walk-guide summary{padding:9px 10px;cursor:pointer;font-size:.81rem;font-weight:720}
+.walk-guide ol{list-style:none;padding:0 10px;margin:0}
+.journey-legs .walk-guide li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0}
+.walk-guide li>div{min-width:0;overflow-wrap:anywhere}
+.walk-guide .walk-zoom{flex:none;padding-inline:8px;min-height:44px;font-size:.75rem}
+.walk-zoom[aria-pressed=true]{border-color:#fff1b7;color:#fff4ce}
+.map[data-walk-detail] .street-layer{opacity:.42}

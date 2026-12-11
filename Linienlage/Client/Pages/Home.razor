@@ -65,17 +65,38 @@ else
           @foreach(var (leg,i) in mapped.Legs.Select((leg,i)=>(leg,i)).Where(x=>x.leg.Points.Length>=2))
           {
             <g class="@(focusLeg>=0&&focusLeg!=i?"journey-muted":null)">
-              @if(!leg.Walk){<polyline points="@Path(leg.Points)" class="journey-halo" />}
+              <polyline points="@Path(leg.Points)" class="journey-halo @ModeClass(leg.Mode)" />
               <polyline points="@Path(leg.Points)" stroke="@RouteColor(leg)" class="journey-track @ModeClass(leg.Mode)">
                 <title>@ModeLabel(leg.Mode) · @leg.From → @leg.To</title>
               </polyline>
             </g>
           }
+          @if(mapped.Legs.ElementAtOrDefault(focusLeg) is { Walk:true } selectedWalk)
+          {
+            @if(selectedWalk.WalkSteps.ElementAtOrDefault(focusWalk) is { } selectedStreet &&
+                 WalkGeometry(selectedWalk,selectedStreet) is { Length:>=2 } selectedPoints)
+            {
+              <polyline points="@Path(selectedPoints)" class="journey-street-focus" />
+            }
+            @foreach(var (step,index) in selectedWalk.WalkSteps.Select((step,index)=>(step,index)))
+            {
+              @if(step.Name.Length>0&&StreetLabelPoint(selectedWalk,step) is { } labelPoint)
+              {
+                <g transform="@($"translate({Num(labelPoint[0])} {Num(labelPoint[1])})")" aria-hidden="true">
+                  <g class="map-fixed-size street-map-label" data-route-label data-priority="@(focusWalk==index?2:1)">
+                    <circle r="2" /><text y="-7">@step.Name</text>
+                  </g>
+                </g>
+              }
+            }
+          }
           @foreach(var pin in JourneyPins)
           {
             <g transform="@($"translate({Num(pin.Point[0])} {Num(pin.Point[1])})")">
-              <circle class="journey-pin" r="9" />
-              <text class="journey-pin-label">@pin.Label</text>
+              <g class="map-fixed-size" data-route-pin>
+                <circle class="journey-pin" r="8" />
+                <text class="journey-pin-label">@pin.Label</text>
+              </g>
             </g>
           }
         }
@@ -231,7 +252,30 @@ else
                   @if(!leg.Walk&&leg.ScheduledDeparture is { } planned&&planned!=leg.Departure){<small>Plan: @TripClock(planned)</small>}
                   @if(leg.Points.Length>=2)
                   {
-                    <button class="outline journey-locate" type="button" aria-pressed="@Choice(focusLeg==i)" @onclick="()=>FocusLeg(i)">Auf der Karte</button>
+                    <button class="outline journey-locate" type="button" aria-pressed="@Choice(focusLeg==i)" @onclick="()=>FocusLeg(i)">@(leg.Walk?"Fußweg auf der Karte":"Auf der Karte")</button>
+                  }
+                  @if(leg.Walk&&leg.WalkSteps.Length>0)
+                  {
+                    <details class="walk-guide" open="@(focusLeg==i)">
+                      <summary>Straßen &amp; Fußweg</summary>
+                      <ol aria-label="Schritte zu Fuß">
+                        @foreach(var (step,index) in leg.WalkSteps.Select((step,index)=>(step,index)))
+                        {
+                          <li>
+                            <div>
+                              @if(step.Action.Length>0){<small>@step.Action</small>}
+                              @if(step.Name.Length>0){<strong>@step.Name</strong>}
+                              @if(step.Meters is >0){<small>@step.Meters m</small>}
+                            </div>
+                            @if(step.FromIndex is not null)
+                            {
+                              <button type="button" class="outline walk-zoom" aria-label="@($"Kartenansicht: {step.Name}")"
+                                aria-pressed="@Choice(focusLeg==i&&focusWalk==index)" @onclick="()=>FocusWalkStep(i,index)">Karte</button>
+                            }
+                          </li>
+                        }
+                      </ol>
+                    </details>
                   }
                 </div>
               </li>
@@ -396,11 +440,11 @@ else
     private string commuteLine="U3";
     private int from,to;
     private ElementReference mapPanel;
-    private bool mapReady;
+    private bool mapReady,showFocusedMap;
     private bool routeEnabled,routing,fitJourney;
     private string journeyStart="",journeyEnd="",focusedStop="",departureInput="";
     private string? journeyNotice;
-    private int journeyRequest,journeyIndex,focusLeg=-1;
+    private int journeyRequest,journeyIndex,focusLeg=-1,focusWalk=-1;
     private JourneyPoint? startPoint,endPoint;
     private JourneyChoice[] startChoices=[],endChoices=[];
     private sealed record AddressSuggestion(string Label,string District,JourneyPoint Point);
@@ -511,7 +555,7 @@ else
         (startConfirmed,endConfirmed)=(endConfirmed,startConfirmed);
         CloseSuggestions();ClearJourney();
     }
-    private void ClearJourney(){journeyRequest++;journeys=[];journeyIndex=0;focusLeg=-1;journeyNotice=null;routing=false;fitJourney=true;}
+    private void ClearJourney(){journeyRequest++;journeys=[];journeyIndex=0;focusLeg=-1;focusWalk=-1;journeyNotice=null;routing=false;fitJourney=true;}
     private static string? MetroLineId(string line)=>line.Trim().ToUpperInvariant() switch
     {
         "U1"=>"U1", "U2"=>"U2", "U3"=>"U3", "U4"=>"U4", "U6"=>"U6", _=>null
@@ -532,8 +576,26 @@ else
     };
     private static string TripClock(DateTime value)=>value.ToString("HH:mm",CultureInfo.InvariantCulture);
     private void SelectJourney(int index){journeyIndex=index;ResetLeg();}
-    private void ResetLeg(){focusLeg=-1;fitJourney=true;}
-    private async Task FocusLeg(int index){focusLeg=focusLeg==index?-1:index;fitJourney=true;await ShowJourneyMap();}
+    private void ResetLeg(){focusLeg=-1;focusWalk=-1;fitJourney=true;}
+    private void FocusLeg(int index)
+    {
+        focusLeg=focusLeg==index&&focusWalk<0?-1:index;
+        focusWalk=-1;fitJourney=true;showFocusedMap=true;
+    }
+    private void FocusWalkStep(int leg,int step)
+    {
+        focusWalk=focusLeg==leg&&focusWalk==step?-1:step;
+        focusLeg=leg;fitJourney=true;showFocusedMap=true;
+    }
+    private static double[][] WalkGeometry(JourneyLeg leg,JourneyWalkStep step)=>
+        step.FromIndex is { } a&&step.ToIndex is { } b?leg.Points[a..(b+1)]:[];
+    private static double[]? StreetLabelPoint(JourneyLeg leg,JourneyWalkStep step)
+    {
+        // Only use labels projected from the provider's corresponding path indices.
+        if(step.FromIndex is not { } a||step.ToIndex is not { } b||step.Meters is not >=15)return null;
+        var i=a+(b-a)/2;
+        return new[]{(leg.Points[i][0]+leg.Points[i+1][0])/2,(leg.Points[i][1]+leg.Points[i+1][1])/2};
+    }
     private JourneyPoint InputPoint(string label,JourneyPoint? chosen)
         =>chosen??(ResolveStation(label) is { } station ? new("stopID",station.Id.ToString(CultureInfo.InvariantCulture)):new("any",label));
     private async Task ShowJourneyMap()=>await JS.InvokeVoidAsync("linienlageMap.show",mapPanel);
@@ -643,13 +705,18 @@ else
         if(fitJourney)
         {
             fitJourney=false;
-            double[][] points=[];
+            double[][] points=[];var walkDetail=false;var streetDetail=false;
             if(view=="journey"&&CurrentJourney is { } j)
             {
                 var focused=j.Legs.ElementAtOrDefault(focusLeg);
-                points=focused?.Points??j.Legs.SelectMany(l=>l.Points).Concat(JourneyPins.Select(p=>p.Point)).ToArray();
+                walkDetail=focused?.Walk==true;
+                var step=focused?.WalkSteps.ElementAtOrDefault(focusWalk);
+                streetDetail=step is not null;
+                points=streetDetail&&focused is not null&&step is not null ? WalkGeometry(focused,step)
+                    :focused?.Points??j.Legs.SelectMany(l=>l.Points).Concat(JourneyPins.Select(p=>p.Point)).ToArray();
             }
-            await JS.InvokeVoidAsync("linienlageMap.fit",mapPanel,points);
+            await JS.InvokeVoidAsync("linienlageMap.fit",mapPanel,points,walkDetail,streetDetail);
+            if(showFocusedMap){showFocusedMap=false;await ShowJourneyMap();}
         }
     }
 
