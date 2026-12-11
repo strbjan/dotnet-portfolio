@@ -1,0 +1,10 @@
+name = "linienlage-wien-web"
+main = "web.mjs"
+compatibility_date = "2026-01-15"
+workers_dev = true
+preview_urls = false
+
+[assets]
+directory = "../.web-build/wwwroot"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]

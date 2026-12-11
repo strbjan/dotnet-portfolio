@@ -16,15 +16,21 @@
   </div>
 </header>
 <section class="intro">
-  <div><p class="kicker">WIENER NETZ / LAGEBILD</p><h1>Was fährt. Was sich ändert.</h1><p>Linien im Blick, Meldungen im Kontext. Wähle eine Station oder markiere deinen Weg.</p></div>
+  <div><p class="kicker">WIENER NETZ / LAGEBILD</p><h1>Deine Öffis in Wien</h1><p>Abfahrten, Linienpläne und Störungen auf einen Blick.</p></div>
   <div class="clock"><span>DATENSTAND</span><strong>@(demo?"Vorgeführter Vorfall":Time(alerts.FetchedAt))</strong><small>@(demo?"Alle Meldungen und Abfahrten in dieser Ansicht sind Beispiele.":alerts.Note??(liveEnabled?"Wiener Linien · Aktualisierung jede Minute":"Echtzeitmeldungen der Wiener Linien"))</small></div>
 </section>
 @if (network is null) { <p class="pending" role="status">@startup</p> }
 else
 {
-<div class="workspace">
+<nav class="transit-nav" aria-label="Ansicht wechseln">
+  @if(routeEnabled&&!demo){<button type="button" aria-pressed="@Choice(view=="journey")" @onclick='()=>Show("journey")'>Route</button>}
+  <button type="button" aria-pressed="@Choice(view=="departures")" @onclick='()=>Show("departures")'>Abfahrten</button>
+  <button type="button" aria-pressed="@Choice(view=="plans")" @onclick='()=>Show("plans")'>Pläne</button>
+  <button type="button" aria-pressed="@Choice(view=="alerts")" @onclick='()=>Show("alerts")'>Störungen</button>
+</nav>
+<div class="workspace" data-view="@view">
   <section class="panel map-panel" @ref="mapPanel">
-    <div class="bar"><div><p class="kicker">NETZKARTE</p><h2>Wien auf einen Blick</h2></div><div class="zooms" role="group" aria-label="Kartenzoom">
+    <div class="bar"><div><p class="kicker">NETZKARTE</p><h2>@(CurrentJourney is null?"Wien auf einen Blick":"Deine Route auf der Karte")</h2></div><div class="zooms" role="group" aria-label="Kartenzoom">
       <button class="outline" type="button" data-map-zoom="out" aria-label="Karte verkleinern">−</button>
       <button class="outline" type="button" data-map-zoom="reset" title="Karte zurücksetzen">Übersicht</button>
       <button class="outline" type="button" data-map-zoom="in" aria-label="Karte vergrößern">+</button>
@@ -54,12 +60,27 @@ else
         @foreach(var r in network.Lines) {
           <polyline points="@Path(r.Points)" stroke="@r.Color" class="track @LineStyle(r.Id)" />
         }
+        @if (view=="journey"&&CurrentJourney is { } mapped)
+        {
+          @foreach(var leg in mapped.Legs.Where(l=>l.Points.Length>=2))
+          {
+            <polyline points="@Path(leg.Points)" class="journey-halo" />
+            <polyline points="@Path(leg.Points)" stroke="@RouteColor(leg.Line)" class="journey-track @(leg.Walk?"on-foot":null)" />
+          }
+          @foreach(var pin in JourneyPins)
+          {
+            <g transform="@($"translate({Num(pin.Point[0])} {Num(pin.Point[1])})")">
+              <circle class="journey-pin" r="9" />
+              <text class="journey-pin-label">@pin.Label</text>
+            </g>
+          }
+        }
         @foreach(var s in network.Stations.Where(StationVisible))
         {
           <circle class="station @StationStyle(s)" cx="@Num(s.Point[0])" cy="@Num(s.Point[1])" r="@(s.Id==selectedId?7:4)"
             @onclick="()=>Select(s.Id)" data-station="@s.Id"><title>@s.Name · @string.Join(", ",s.Lines)</title></circle>
         }
-        @if (Selected is { } mark)
+        @if (!(view=="journey"&&CurrentJourney is not null)&&Selected is { } mark)
         {
           <g class="label" transform="@($"translate({Num(mark.Point[0]+12)} {Num(mark.Point[1]-11)})")">
             <rect x="-5" y="-15" width="@Math.Min(185,mark.Name.Length*8+9)" height="22" rx="4" />
@@ -67,13 +88,77 @@ else
           </g>
         }
       </svg>
-      <span class="map-key"><i></i> Station gemeldet</span>
+      @if(view=="journey"&&CurrentJourney is not null){<span class="map-key">A Start · B Ziel</span>}
+      else {<span class="map-key"><i></i> Station gemeldet</span>}
     </div>
     <div class="map-foot"><span>@network.Lines.Length Linien · @network.Stations.Length Stationen</span><span>GTFS @network.Date · Linienauswahl · <a href="https://www.data.gv.at/datasets/ac4c2ac5-6be4-4471-bbf4-f09228f5db04?locale=de" title="Gewässernetz, Stehende Gewässer und Mehrzweckkarte · Stadt Wien / ViennaGIS · CC BY 4.0">Gewässer: Stadt Wien</a> · <a href="https://www.data.gv.at/datasets/1039ed7e-97fb-435f-b6cc-f6a105ba5e09?locale=de" title="GIP Straßengraph Wien · Stadt Wien / ViennaGIS · CC BY 4.0">Straßen: Stadt Wien</a></span></div>
   </section>
   <aside class="right-stack">
-    <section class="panel board">
-      <div class="bar"><div><p class="kicker">MELDUNGSBOARD</p><h2>Was ist betroffen?</h2></div><strong class="count">@FilteredAlerts.Length</strong></div>
+    @if(routeEnabled&&!demo)
+    {
+      <section class="panel journey-board" hidden="@(view!="journey")">
+        <div class="bar"><div><p class="kicker">VERBINDUNGSSUCHE</p><h2>Von wo nach wo?</h2></div></div>
+        <form class="journey-form" @onsubmit="FindJourney" @onsubmit:preventDefault>
+          <div class="journey-fields">
+            <label for="journey-start">Start<input id="journey-start" class="transit-input" maxlength="70" list="journey-stations"
+              placeholder="z. B. Schwedenplatz" autocomplete="off" value="@journeyStart"
+              @onfocus='()=>focusedStop="start"' @oninput='e=>JourneyInput("start",e)' /></label>
+            <button type="button" class="outline journey-swap" aria-label="Start und Ziel tauschen" title="Start und Ziel tauschen" @onclick="SwapJourney">⇅</button>
+            <label for="journey-end">Ziel<input id="journey-end" class="transit-input" maxlength="70" list="journey-stations"
+              placeholder="z. B. Westbahnhof" autocomplete="off" value="@journeyEnd"
+              @onfocus='()=>focusedStop="end"' @oninput='e=>JourneyInput("end",e)' /></label>
+          </div>
+          <datalist id="journey-stations">@foreach(var s in network.Stations.OrderBy(s=>s.Name)){<option value="@s.Name" />}</datalist>
+          @if(JourneyMatches.Length>0)
+          {
+            <div class="station-results" aria-label="Passende Routen-Haltestellen">
+              @foreach(var s in JourneyMatches){<button type="button" class="outline" @onclick="()=>PickJourneyStop(s.Name)">@s.Name <small>@string.Join(" · ",s.Lines)</small></button>}
+            </div>
+          }
+          <button type="submit" class="primary journey-submit" disabled="@routing">@(routing?"Verbindungen werden gesucht …":"Route ab jetzt suchen")</button>
+        </form>
+        <p class="plan-hint">Start und Ziel aus @network.Stations.Length Wiener Haltestellen. Aktuelle Abfrage beim Routingdienst; Zeiten können Planwerte sein.</p>
+        @if(journeyNotice is { } msg){<p class="notice" role="status">@msg</p>}
+        @if(CurrentJourney is { } trip)
+        {
+          <div class="journey-options" aria-label="Gefundene Verbindungen">
+            @for(var i=0;i<journeys.Length;i++)
+            {
+              var index=i;var item=journeys[i];
+              <button type="button" class="outline" aria-pressed="@Choice(index==journeyIndex)" @onclick="()=>SelectJourney(index)">
+                <strong>@TripClock(item.Departure) → @TripClock(item.Arrival)</strong>
+                <small>@((int)(item.Arrival-item.Departure).TotalMinutes) min · @(item.Transfers==0?"Direkt":$"{item.Transfers}× umsteigen")</small>
+              </button>
+            }
+          </div>
+          <ol class="journey-legs">
+            @foreach(var leg in trip.Legs)
+            {
+              <li><span class="journey-line" style="@($"--route:{RouteColor(leg.Line)}")">@leg.Line</span>
+                <div><strong>@leg.From → @leg.To</strong><small>@TripClock(leg.Departure) → @TripClock(leg.Arrival) @(!string.IsNullOrWhiteSpace(leg.Direction)?$"· Richtung {leg.Direction}":"")</small>
+                @if(leg.ScheduledDeparture is { } planned&&planned!=leg.Departure){<small>Soll: @TripClock(planned)</small>}</div>
+              </li>
+            }
+          </ol>
+          @if(trip.Legs.Any(l=>l.Points.Length<2)){<small class="stamp">Nicht für jeden Abschnitt sind Kartenkoordinaten verfügbar.</small>}
+          <button type="button" class="outline more-departures" @onclick="ShowJourneyMap">Karte anzeigen ↓</button>
+        }
+        <small class="stamp">Verbindungen und Streckenverlauf: <a href="https://data.wien.gv.at/pdf/wiener-linien-routing.pdf">Wiener Linien · Open Data</a></small>
+      </section>
+    }
+    <section class="panel board" hidden="@(view!="alerts")">
+      <div class="bar"><div><p class="kicker">MELDUNGSBOARD</p><h2>Störungen &amp; Hinweise</h2></div><strong class="count">@FilteredAlerts.Length</strong></div>
+      <label class="stack-label">Linie <select value="@(lineFilter??"")" @onchange="AlertLineChanged">
+        <option value="">Alle Linien</option>
+        @foreach(var line in AlertLines){<option value="@line">@line</option>}
+      </select></label>
+      <div class="transit-segment" aria-label="Meldungstyp">
+        <button type="button" aria-pressed="@Choice(alertKind=="all")" @onclick='()=>AlertKind("all")'>Alle</button>
+        <button type="button" aria-pressed="@Choice(alertKind=="service")" @onclick='()=>AlertKind("service")'>Betrieb</button>
+        <button type="button" aria-pressed="@Choice(alertKind=="lifts")" @onclick='()=>AlertKind("lifts")'>Aufzüge</button>
+      </div>
+      @if(!demo){<small class="stamp">@FeedName(alerts.Status) · @Time(alerts.FetchedAt)</small>}
+      @if(!demo&&alerts.Note is { } alertNote){<p class="notice">@alertNote</p>}
       @if (FilteredAlerts.Length==0) { <p class="empty">@(alerts.Status=="unavailable"?"Der Feed ist nicht erreichbar. Es lässt sich nicht prüfen, ob eine Störung vorliegt.":"Keine Meldung für diesen Filter im angezeigten Datenstand.")</p> }
       else {
       <div class="alert-list" aria-label="Störungsmeldungen">
@@ -96,20 +181,56 @@ else
         </div>
       }
     </section>
-    <section class="panel station-board">
+    <section class="panel station-board" hidden="@(view!="departures")">
       <div class="bar"><div><p class="kicker">ABFAHRTEN / @FeedName(departures.Status)</p><h2>@(Selected?.Name??"Station wählen")</h2></div></div>
+      <label class="stack-label" for="station-search">Haltestelle suchen</label>
+      <input id="station-search" class="transit-input" type="search" placeholder="z. B. Schwedenplatz" @bind="stationQuery" @bind:event="oninput" maxlength="70" autocomplete="off" />
+      @if(!string.IsNullOrWhiteSpace(stationQuery))
+      {
+        <div class="station-results" aria-label="Passende Haltestellen">
+          @foreach(var hit in StationMatches){<button class="outline" type="button" @onclick="()=>SelectResult(hit.Id)">@hit.Name <small>@string.Join(" · ",hit.Lines)</small></button>}
+          @if(StationMatches.Length==0){<p class="notice">Keine Haltestelle in der Kartenauswahl gefunden.</p>}
+        </div>
+      }
       <label class="sr" for="station-picker">Station auswählen</label>
       <select id="station-picker" value="@selectedId" @onchange="StationChanged">
         @foreach(var s in network.Stations.OrderBy(s=>s.Name)) { <option value="@s.Id">@s.Name (@string.Join(" / ",s.Lines))</option> }
       </select>
-      <div class="dep-header"><span>LINIE / RICHTUNG</span><span>ABFAHRT</span></div>
+      <div class="transit-segment" aria-label="Ansicht der Abfahrten">
+        <button type="button" aria-pressed="@Choice(!plannedView)" @onclick="()=>plannedView=false">Nächste Abfahrten</button>
+        <button type="button" aria-pressed="@Choice(plannedView)" @onclick="()=>plannedView=true">Plan / Ist</button>
+      </div>
+      @if(plannedView){<p class="plan-hint">Soll- und Echtzeit nebeneinander, soweit im Abfahrtsmonitor verfügbar. Kein Tagesfahrplan.</p>}
+      <div class="dep-header"><span>LINIE / RICHTUNG</span><span>@(plannedView?"SOLL / IST":"ABFAHRT")</span></div>
       @if(departures.Note is { } note){<p class="notice">@note</p>}
-      @foreach(var d in departures.Items.Take(6))
+      @foreach(var d in VisibleDepartures)
       {
-        <div class="departure"><div><span class="mini">@d.Line</span><span>@d.Direction</span></div><strong>@DepartureText(d)</strong></div>
+        <div class="departure"><div><span class="mini">@d.Line</span><span>@(string.IsNullOrWhiteSpace(d.Direction)?"Ziel nicht gemeldet":d.Direction)</span></div>
+          @if(plannedView){<div class="plan-compare"><span><small>SOLL</small>@ClockTime(d.Planned)</span><strong><small>@(departures.Status=="stale"?"IST · ALT":"IST")</small>@(d.Cancelled?"Ausfall":ClockTime(d.Realtime))</strong></div>}
+          else {<strong>@DepartureText(d)</strong>}
+        </div>
       }
       @if(departures.Items.Length==0&&departures.Note is null){<p class="empty">Keine Abfahrten im aktuellen Datenstand.</p>}
+      @if(!plannedView && departures.Items.Length>8){<button type="button" class="outline more-departures" @onclick="()=>showAllDepartures=!showAllDepartures">@(showAllDepartures?"Weniger anzeigen":$"Alle {departures.Items.Length} Abfahrten anzeigen")</button>}
       @if(!demo&&departures.FetchedAt.HasValue){<small class="stamp">Abgerufen: @Time(departures.FetchedAt) · Planzeiten sind markiert</small>}
+    </section>
+    <section class="panel route-board" hidden="@(view!="plans")">
+      <div class="bar"><div><p class="kicker">LINIENVERLAUF</p><h2>Haltestellen in Reihenfolge</h2></div></div>
+      <label class="stack-label">Linie <select value="@PlanLine?.Id" @onchange="PlanLineChanged">
+        @foreach(var route in network.Lines){<option value="@route.Id">@route.Id</option>}
+      </select></label>
+      @if(PlanLine is { } plan)
+      {
+        <p class="plan-hint">Geplanter Verlauf · GTFS-Stand @network.Date. Aktuelle Änderungen stehen unter Störungen.</p>
+        @if(PlanAlertCount>0){<button type="button" class="outline more-departures" @onclick="()=>ShowPlanAlerts(plan.Id)">Meldungen für @plan.Id (@PlanAlertCount)</button>}
+        <ol class="route-stops" style="@($"--route:{plan.Color}")">
+          @foreach(var stop in PlanStops)
+          {
+            <li><button type="button" @onclick="()=>OpenStop(stop.Id)" class="@(stop.Id==selectedId?"chosen":null)"><span>@stop.Name</span><span aria-hidden="true">›</span></button></li>
+          }
+        </ol>
+      }
+      <a class="official-plans" href="https://museum.wienerlinien.at/web/guest/fahrplaene">Amtliche Netz- und Tagesfahrpläne ↗</a>
     </section>
   </aside>
 </div>
@@ -140,11 +261,35 @@ else
 @code {
     private Network? network;
     private Station? Selected=>network?.Stations.FirstOrDefault(s=>s.Id==selectedId);
-    private record Settings(bool Live,bool Desktop,string? ApiBase);
+    private record Settings(bool Live,bool Desktop,string? ApiBase,bool Journeys);
     private Uri? hostedApi;
     private readonly CancellationTokenSource lifetime=new();
     private bool liveEnabled,desktop,demo=true,busy;
-    private bool showStreets=true;
+    private bool showStreets=true, plannedView, showAllDepartures;
+    private int departureRequest;
+    private string view="departures", alertKind="all", stationQuery="", planLineId="U3";
+    private Route? PlanLine=>network?.Lines.FirstOrDefault(r=>r.Id==planLineId);
+    private Dictionary<int,Station> byStation=new();
+    private IEnumerable<Station> PlanStops=>(PlanLine?.Stops??[]).Where(byStation.ContainsKey).Select(id=>byStation[id]);
+    private int PlanAlertCount=>alerts.Status is "live" or "demo"
+        ? alerts.Items.Count(a=>Impact.ReferencesLine(a,planLineId)) : 0;
+    private Station[] StationMatches=>network?.Stations
+        .Where(s=>CultureInfo.GetCultureInfo("de-AT").CompareInfo.IndexOf(s.Name,stationQuery.Trim(),CompareOptions.IgnoreCase|CompareOptions.IgnoreNonSpace)>=0)
+        .OrderBy(s=>s.Name).Take(8).ToArray()??[];
+    private string[] AlertLines=>(network?.Lines.Select(r=>r.Id)??[])
+        .Concat(alerts.Items.SelectMany(a=>a.Lines)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(l=>l).ToArray();
+    private IEnumerable<Departure> VisibleDepartures=>plannedView
+        ? departures.Items.OrderBy(d=>d.Planned??d.Realtime).Take(20)
+        : departures.Items.Take(showAllDepartures?20:8);
+    private static string Choice(bool enabled)=>enabled?"true":"false";
+    private void Show(string tab) {view=tab;if(tab=="plans")Filter(planLineId);if(tab=="journey"){Filter(null);fitJourney=CurrentJourney is not null;}}
+    private async Task SelectResult(int id){stationQuery="";await Select(id);}
+    private async Task OpenStop(int id){Show("departures");await SelectResult(id);}
+    private void AlertLineChanged(ChangeEventArgs e){var id=e.Value?.ToString();Filter(string.IsNullOrEmpty(id)?null:id);}
+    private void PlanLineChanged(ChangeEventArgs e){if(e.Value?.ToString() is { } id && network?.Lines.Any(r=>r.Id==id)==true)Filter(id);}
+    private void ShowPlanAlerts(string id){Filter(id);AlertKind("all");Show("alerts");}
+    private void AlertKind(string kind){alertKind=kind;if(active is not null&&!FilteredAlerts.Contains(active))active=null;}
+
     private string startup="Lade die Netzkarte …",changeStatus="";
     private Feed<Alert> alerts=new("demo",null,[]);
     private Feed<Departure> departures=new("demo",null,[]);
@@ -155,9 +300,87 @@ else
     private int from,to;
     private ElementReference mapPanel;
     private bool mapReady;
+    private bool routeEnabled,routing,fitJourney;
+    private string journeyStart="",journeyEnd="",focusedStop="";
+    private string? journeyNotice;
+    private int journeyRequest,journeyIndex;
+    private Journey[] journeys=[];
+    private Journey? CurrentJourney=>journeys.ElementAtOrDefault(journeyIndex);
+    private sealed record Pin(string Label,double[] Point);
+    private IEnumerable<Pin> JourneyPins
+    {
+        get
+        {
+            if(CurrentJourney is not { } j)yield break;
+            if(j.Legs[0].Points.FirstOrDefault() is { } first)yield return new("A",first);
+            if(j.Legs[^1].Points.LastOrDefault() is { } last)yield return new("B",last);
+        }
+    }
+    private Station[] JourneyMatches
+    {
+        get
+        {
+            var term=focusedStop switch {"start"=>journeyStart.Trim(),"end"=>journeyEnd.Trim(),_=>""};
+            if(term.Length<2||ResolveStation(term) is not null||network is null)return [];
+            return network.Stations.Where(s=>StationCompare.IndexOf(s.Name,term,StationOptions)>=0)
+                .OrderByDescending(s=>StationCompare.IsPrefix(s.Name,term,StationOptions)).ThenBy(s=>s.Name).Take(5).ToArray();
+        }
+    }
+    private const CompareOptions StationOptions=CompareOptions.IgnoreCase|CompareOptions.IgnoreNonSpace;
+    private static CompareInfo StationCompare=>CultureInfo.GetCultureInfo("de-AT").CompareInfo;
+    private Station? ResolveStation(string input)=>network?.Stations.FirstOrDefault(s=>StationCompare.Compare(s.Name,input.Trim(),StationOptions)==0);
+    private void JourneyInput(string which,ChangeEventArgs e)
+    {
+        var next=e.Value?.ToString()??"";
+        if(which=="start")journeyStart=next;else journeyEnd=next;
+        focusedStop=which; ClearJourney();
+    }
+    private void PickJourneyStop(string name)
+    {
+        if(focusedStop=="start")journeyStart=name;else journeyEnd=name;
+        focusedStop=""; ClearJourney();
+    }
+    private void SwapJourney(){(journeyStart,journeyEnd)=(journeyEnd,journeyStart);focusedStop="";ClearJourney();}
+    private void ClearJourney(){journeyRequest++;journeys=[];journeyIndex=0;journeyNotice=null;routing=false;}
+    private string RouteColor(string line)=>network?.Lines.FirstOrDefault(r=>r.Id==line)?.Color??"#a5c1f3";
+    private static string TripClock(DateTime value)=>value.ToString("HH:mm",CultureInfo.InvariantCulture);
+    private void SelectJourney(int index){journeyIndex=index;fitJourney=true;}
+    private async Task ShowJourneyMap()=>await JS.InvokeVoidAsync("linienlageMap.show",mapPanel);
+    private async Task FindJourney()
+    {
+        if(!routeEnabled||demo||routing)return;
+        focusedStop="";
+        ClearJourney();
+        var a=ResolveStation(journeyStart);var b=ResolveStation(journeyEnd);
+        if(a is null||b is null){journeyNotice="Wähle für Start und Ziel je eine Haltestelle aus den Vorschlägen.";return;}
+        if(a.Id==b.Id){journeyNotice="Wähle verschiedene Haltestellen für Start und Ziel.";return;}
+        routing=true;
+        var request=journeyRequest;
+        using var max=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        max.CancelAfter(TimeSpan.FromSeconds(11));
+        try
+        {
+            using var response=await Http.GetAsync($"api/journey?from={a.Id}&to={b.Id}",max.Token);
+            if(request!=journeyRequest)return;
+            if(response.StatusCode==System.Net.HttpStatusCode.NotFound){journeyNotice="Keine Verbindung für diese Haltestellen gefunden.";return;}
+            if(!response.IsSuccessStatusCode){journeyNotice="Die Verbindungsauskunft antwortet gerade nicht zuverlässig. Bitte versuch’s gleich noch einmal.";return;}
+            var xml=await response.Content.ReadAsStringAsync(max.Token);
+            if(request!=journeyRequest)return;
+            var vienna=TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTimeOffset.UtcNow,"Europe/Vienna").DateTime;
+            journeys=JourneyReader.Read(xml,a.Id,b.Id,vienna);
+            if(journeys.Length==0){journeyNotice="Keine passende kommende Verbindung in der aktuellen Antwort.";return;}
+            fitJourney=true;
+        }
+        catch(Exception ex) when(ex is HttpRequestException or OperationCanceledException or System.Xml.XmlException or TimeZoneNotFoundException)
+        {if(request==journeyRequest)journeyNotice="Die Verbindung konnte gerade nicht geladen werden.";}
+        finally{if(request==journeyRequest)routing=false;}
+    }
+
     private SavedRoute[] watches=[];
     private Station[] CommuteStations=>network?.Stations.Where(x=>x.Lines.Contains(commuteLine)).OrderBy(x=>x.Name).ToArray()??[];
-    private Alert[] FilteredAlerts=>alerts.Items.Where(a=>lineFilter is null||Impact.ReferencesLine(a,lineFilter)).ToArray();
+    private Alert[] FilteredAlerts=>alerts.Items
+        .Where(a=>lineFilter is null||Impact.ReferencesLine(a,lineFilter))
+        .Where(a=>alertKind=="all" || (a.Category=="aufzugsinfo")==(alertKind=="lifts")).ToArray();
 
     protected override async Task OnInitializedAsync()
     {
@@ -165,12 +388,15 @@ else
         {
             network=await Http.GetFromJsonAsync<Network>("data/network.json");
             if(network is null)throw new InvalidDataException("Leere Netzkarte");
+            byStation=network.Stations.ToDictionary(s=>s.Id);
             if(Selected is null)selectedId=network.Stations[0].Id;
             ResetEndpoints();
             try
             {
                 var config=await Http.GetFromJsonAsync<Settings>("api/config");
                 liveEnabled=config?.Live==true;desktop=config?.Desktop==true;
+                routeEnabled=config?.Journeys==true&&config.ApiBase is null&&!desktop;
+                if(routeEnabled)view="journey";
                 if(config?.ApiBase is { } api)
                 {
                     if(Uri.TryCreate(api,UriKind.Absolute,out var endpoint)&&
@@ -196,34 +422,42 @@ else
     }
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if(mapReady||network is null)return;
-        mapReady=true;
-        await JS.InvokeVoidAsync("linienlageMap.initialize",mapPanel);
+        if(network is null)return;
+        if(!mapReady){mapReady=true;await JS.InvokeVoidAsync("linienlageMap.initialize",mapPanel);}
+        if(fitJourney&&view=="journey"&&CurrentJourney is { } j)
+        {
+            fitJourney=false;
+            await JS.InvokeVoidAsync("linienlageMap.fit",mapPanel,j.Legs.SelectMany(l=>l.Points).ToArray());
+        }
     }
 
-    private void Filter(string? id){lineFilter=id;if(active is not null&&id is not null&&!Impact.ReferencesLine(active,id))active=null;}
+    private void Filter(string? id){lineFilter=id;if(id is not null&&network?.Lines.Any(r=>r.Id==id)==true)planLineId=id;if(active is not null&&id is not null&&!Impact.ReferencesLine(active,id))active=null;}
     private async Task PickAlert(Alert item)
     {
         active=active?.Id==item.Id?null:item;
         if(active?.Station is { } name&&network?.Stations.FirstOrDefault(s=>string.Equals(s.Name,name,StringComparison.OrdinalIgnoreCase)) is { } hit)
             await Select(hit.Id);
     }
-    private bool StationVisible(Station s)=>lineFilter is null||s.Lines.Contains(lineFilter)||s.Id==selectedId;
+    private bool StationVisible(Station s)=>!(view=="journey"&&CurrentJourney is not null)&&(lineFilter is null||s.Lines.Contains(lineFilter)||s.Id==selectedId);
     private string StationStyle(Station s)=>$"{(active is not null&&Impact.ReferencesStation(active,s)?"impact ":"")}{(s.Id==selectedId?"selected":"")}";
-    private string LineStyle(string l)=>lineFilter is not null&&lineFilter!=l?"quiet":
+    private string LineStyle(string l)=>view=="journey"&&CurrentJourney is not null?"quiet":lineFilter is not null&&lineFilter!=l?"quiet":
         active is null?"":Impact.ReferencesLine(active,l)?"affected":"quiet";
     private static string Num(double n)=>n.ToString("0.#",CultureInfo.InvariantCulture);
     private static string Path(double[][] points)=>string.Join(" ",points.Select(p=>Num(p[0])+","+Num(p[1])));
     private async Task StationChanged(ChangeEventArgs e){if(int.TryParse(e.Value?.ToString(),out var id))await Select(id);}
     private async Task Select(int id)
     {
+        var changed=id!=selectedId;
         selectedId=id;
+        if(changed)showAllDepartures=false;
         if(demo) {SetDemoDepartures();return;}
-        await GetDepartures(id);
+        await GetDepartures(id,changed);
     }
     private async Task ToggleMode()
     {
-        demo=!demo;active=null;lineFilter=null;
+        demo=!demo;active=null;lineFilter=null;departureRequest++;
+        if(demo&&view=="journey")Show("departures");
+        if(!demo)departures=new("loading",null,[],"Abfahrten werden abgefragt …");
         if(demo)LoadDemo();else await Refresh();
     }
     private async Task RefreshPeriodically(CancellationToken cancel)
@@ -255,11 +489,12 @@ else
         }
         finally{busy=false;}
     }
-    private async Task GetDepartures(int id)
+    private async Task GetDepartures(int id,bool clear=false)
     {
-        departures=new("loading",null,[],"Abfahrten werden abgefragt …");
+        var request=++departureRequest;
+        if(clear||departures.Status=="demo")departures=new("loading",null,[],"Abfahrten werden abgefragt …");
         var result=await Get<Departure>("api/departures/"+id);
-        if(id==selectedId&&!demo)departures=result;
+        if(request==departureRequest&&id==selectedId&&!demo)departures=result;
     }
     private async Task<Feed<T>> Get<T>(string uri)
     {
@@ -323,6 +558,12 @@ else
         if(t is null)return "Nicht verfügbar";
         try{return TimeZoneInfo.ConvertTimeBySystemTimeZoneId(t.Value,"Europe/Vienna").ToString("dd.MM. HH:mm",CultureInfo.InvariantCulture)+" Wien";}
         catch(TimeZoneNotFoundException){return t.Value.ToUniversalTime().ToString("dd.MM. HH:mm",CultureInfo.InvariantCulture)+" UTC";}
+    }
+    private static string ClockTime(DateTimeOffset? t)
+    {
+        if(t is null)return "–";
+        try{return TimeZoneInfo.ConvertTimeBySystemTimeZoneId(t.Value,"Europe/Vienna").ToString("HH:mm",CultureInfo.InvariantCulture);}
+        catch(TimeZoneNotFoundException){return t.Value.ToUniversalTime().ToString("HH:mm 'UTC'",CultureInfo.InvariantCulture);}
     }
     private string DepartureText(Departure d)
     {

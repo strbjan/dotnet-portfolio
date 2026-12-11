@@ -4,6 +4,7 @@
   const extent = { x: 32, y: 154, right: 845, bottom: 903 };
   const scales = [1, 1.25, 1.6, 2, 2.5, 3.2];
   const initialized = new WeakSet();
+  const fitters = new WeakMap();
   const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
 
   function initialize(panel) {
@@ -43,6 +44,18 @@
       zoom = 0;
       draw();
     }
+
+    fitters.set(panel, points=>{
+      if(!Array.isArray(points)||points.length<2)return;
+      const xx=points.map(p=>p[0]), yy=points.map(p=>p[1]);
+      const left=Math.min(...xx), right=Math.max(...xx), top=Math.min(...yy), bottom=Math.max(...yy);
+      if(![left,right,top,bottom].every(Number.isFinite))return;
+      const needW=right-left+86,needH=bottom-top+86;
+      let next=0;
+      for(let i=1;i<scales.length;i++) if(base.w/scales[i]>=needW&&base.h/scales[i]>=needH)next=i;
+      const w=base.w/scales[next], h=base.h/scales[next];
+      box={x:(left+right-w)/2,y:(top+bottom-h)/2,w,h};zoom=next;draw();
+    });
 
     plus.addEventListener('click', () => change(1));
     minus.addEventListener('click', () => change(-1));
@@ -113,5 +126,6 @@
     draw();
   }
 
-  window.linienlageMap = { initialize };
+  window.linienlageMap = { initialize, fit:(panel,points)=>fitters.get(panel)?.(points),
+    show:panel=>panel?.scrollIntoView({block:'start'}) };
 })();

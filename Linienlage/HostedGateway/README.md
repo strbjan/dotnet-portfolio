@@ -25,3 +25,19 @@ node --test HostedGateway/worker.test.mjs
 Deploy from this directory with `wrangler deploy` in an authorized Cloudflare
 account, then configure the public client to use the verified HTTPS Worker URL.
 No credentials or account IDs belong in source control.
+
+## Web on linienlage.jnstbr.com
+
+The production Worker `linienlage-wien-web` uses `wrangler.web.toml` and
+the browser build from `../Client`. This is separate from the gateway-only
+configuration. Cloudflare Workers Builds: repository `strbjan/dotnet-portfolio`,
+root directory `Linienlage`, production branch `main`, watch path
+`Linienlage/**`, build `bash scripts/build-cloudflare-web.sh`, deploy
+`bash scripts/deploy-cloudflare-web.sh`, turn off non-production builds.
+Install the Cloudflare GitHub app only for the selected repository. Keep
+the hosted build credential in Cloudflare, not in this checkout.
+
+The deploy script promotes a single validated version of the existing Worker
+and does not touch the custom domain or triggers. The routing endpoint sends
+only the two selected public station IDs to the official Wiener Linien EFA
+service. Published times may be schedule estimates; other endpoints stay unchanged.

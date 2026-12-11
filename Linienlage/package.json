@@ -1,0 +1,6 @@
+{
+  "name": "linienlage-web-build",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "devDependencies": { "wrangler": "4.173.1" }
+}

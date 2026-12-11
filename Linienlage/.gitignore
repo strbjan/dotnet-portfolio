@@ -7,3 +7,10 @@ Server/data/
 
 Desktop/.build/
 Desktop/node_modules/
+
+# Cloudflare web build outputs and local QA SDK.
+.web-build/
+.build-qa/
+.ci-dotnet/
+node_modules/
+.wrangler/
