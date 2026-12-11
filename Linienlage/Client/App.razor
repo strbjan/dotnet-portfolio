@@ -1,6 +1,22 @@
 <Router AppAssembly="@typeof(App).Assembly" NotFoundPage="typeof(Pages.NotFound)">
     <Found Context="routeData">
         <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)"/>
-        <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+        @if (HasChangedPage(routeData))
+        {
+            <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+        }
     </Found>
 </Router>
+
+@code {
+    private Type? initialPageType;
+    private bool hasChangedPage;
+
+    private bool HasChangedPage(RouteData routeData)
+    {
+        // Leave the user's browser focus alone on load. Let Blazor announce subsequent route changes.
+        initialPageType ??= routeData.PageType;
+        hasChangedPage |= routeData.PageType != initialPageType;
+        return hasChangedPage;
+    }
+}
