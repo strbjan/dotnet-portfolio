@@ -66,6 +66,15 @@ public sealed class JourneyTests
     }
 
     [Fact]
+    public void FindsAnUpcomingTripAfterFourExpiredAlternatives()
+    {
+        var items=new[]{1,2,3,4,12}.Select(n=>$"<itdRoute><itdPartialRouteList>{Leg(n,"motType='2' shortname='U4'")}</itdPartialRouteList></itdRoute>");
+        var xml=$"<journeyResponse>{Start}{End}<itdRouteList>{string.Concat(items)}</itdRouteList></journeyResponse>";
+        var trip=Assert.Single(JourneyReader.ReadAddress(xml,A,B,Now.AddMinutes(10)).Trips);
+        Assert.Equal(Now.AddMinutes(12),trip.Departure);
+    }
+
+    [Fact]
     public void MissingGeometryIsNotInventedAndMalformedPathIsNotConnectedAcrossAGap()
     {
         var result=JourneyReader.ReadAddress(Response(Leg(1,"motType='2' shortname='U3'",path:Path.Replace("48.207745","bogus"))),A,B,Now);

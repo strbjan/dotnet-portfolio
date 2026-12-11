@@ -82,7 +82,9 @@ public static class JourneyReader
     {
         if(list.Name!="itdRouteList")throw new XmlException("Unexpected journey response.");
         var routes=new List<Journey>();
-        foreach(var route in list.Elements("itdRoute").Take(4))
+        // EFA can include several already-departed alternatives before the
+        // upcoming ones. Filter the bounded provider batch before limiting the UI.
+        foreach(var route in list.Elements("itdRoute").Take(12))
         {
             var legs=new List<JourneyLeg>();
             var parts=route.Element("itdPartialRouteList")?.Elements("itdPartialRoute").Take(20).ToArray()??[];
