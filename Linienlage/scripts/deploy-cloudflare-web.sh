@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# In Workers Builds, run from Linienlage or prefix the command with cd Linienlage.
 # Only Cloudflare's trusted production branch may change worker traffic.
 [[ "${WORKERS_CI:-}" = 1 && "${WORKERS_CI_BRANCH:-}" = main && "${WORKERS_CI_COMMIT_SHA:-}" =~ ^[0-9a-f]{40}$ ]]
 test -s .web-build/wwwroot/index.html
