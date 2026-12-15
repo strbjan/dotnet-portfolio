@@ -1,4 +1,6 @@
-# FreeSize
+# FreeSize · local browser demo
+
+For the current native macOS app and download, see [FreeSize for macOS](../FreeSizeMac/). This is the earlier, separate browser-based demo.
 
 A read-only disk-usage analyzer demo using C#, .NET 8 and ASP.NET Core Razor Pages. Paste a local directory path and see the total size, file count, largest immediate subfolders and largest individual files. It is an independent portfolio recreation, not a copy of any earlier or third-party code.
 

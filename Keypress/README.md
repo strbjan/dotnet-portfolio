@@ -16,6 +16,12 @@ A desktop app for creating a public and private key pair **offline**, built in C
 
 No network requests, telemetry, account, private clipboard, or plaintext private key file. The privileged local user, backup tooling, or malware with equivalent access is outside this app's protection. Managed passphrase strings are not guaranteed to be erased from RAM. This is a portfolio preview and has not been independently audited.
 
+## Download the preview
+
+- [macOS Apple Silicon ZIP](https://github.com/strbjan/dotnet-portfolio/releases/download/keypress-v0.1.0/Keypress-osx-arm64.zip)
+- [Windows x64 ZIP](https://github.com/strbjan/dotnet-portfolio/releases/download/keypress-v0.1.0/Keypress-win-x64.zip)
+- [SHA-256 checksums](https://github.com/strbjan/dotnet-portfolio/releases/download/keypress-v0.1.0/SHA256SUMS.txt)
+
 ## Run or build
 
 Install .NET 10 SDK. From this folder, run `dotnet run` or `dotnet run -- --self-test`. The latter tests encryption, wrong-passphrase rejection, identity, repeat-safe export and Unix permissions using only disposable keys. `bash build-release.sh osx-arm64 win-x64` builds ZIP archives. Mac packaging uses Apple command-line tools; cross-publishing is not a substitute for testing on Windows. The ZIP preview for macOS is ad-hoc signed, not notarized. The Windows preview is not Authenticode-signed.

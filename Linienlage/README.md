@@ -25,8 +25,10 @@ offen ist. Ohne Internet bleibt die Karte nutzbar und die letzte verfügbare
 Abfrage wird als alt markiert, sofern sie noch nicht abgelaufen ist.
 Gespeicherte Wege bleiben lokal in der App.
 
-**[Öffentliche Web-Version](https://linienlage-wien.aloftlotus16.chatgpt.site)**:
-Öffnet standardmäßig mit echten Abfahrten und Meldungen. „Demo öffnen“ schaltet ausdrücklich auf Beispieldaten. Kein Login und keine Installation erforderlich. Die Karte lässt sich mit Maus, Touch oder Pfeiltasten verschieben und in sechs Stufen zoomen; „Übersicht“ setzt die Ansicht zurück.
+**[Öffentliche Web-Version](https://linienlage.jnstbr.com/)**:
+Öffnet standardmäßig mit echten Abfahrten und Meldungen. „Demo öffnen“ schaltet ausdrücklich auf Beispieldaten. Kein Login und keine Installation erforderlich. Die Karte lässt sich mit Maus, Touch oder Pfeiltasten verschieben und zoomen; „Übersicht“ setzt die Ansicht zurück.
+
+Im öffentlichen Web unter **Route** zwei Adressen oder Haltestellen in Wien eingeben und bei mehreren Treffern den passenden Vorschlag auswählen. Der Planer zeigt Öffi- und Fußwegabschnitte; Straßen und Abbiegehinweise erscheinen nur dort, wo die Datenquelle sie liefert. Abfahrtszeiten können Planzeiten sein. Das ist keine österreichweite oder Auto-Routenplanung. Details zu Datenquellen und Adressverarbeitung: [Hosted Gateway](HostedGateway/).
 
 ## Run
 
@@ -61,7 +63,7 @@ Im Live-Modus eine Station für echte Abfahrten auswählen.
 - **Import:** Das reproduzierbare [Skript](scripts/import_gtfs.py) liest die
   offizielle GTFS-ZIP, filtert auf einen Betriebstag und erzeugt eine kompakte
   Karte aus repräsentativen Linienverläufen mit 168 Stationen und 8 Linien.
-  Die Karte ist eine Auswahl, keine Routing-Engine oder vollständige Netzansicht.
+  Die GTFS-Übersicht ist eine Auswahl, keine eigene Routing-Engine oder vollständige Netzansicht. Die Web-Routen kommen aus der Wiener-Linien-Auskunft.
   Abfahrtsdaten pro Station können weitere Linien am Knoten enthalten.
 
 ## Quellen

@@ -1,6 +1,6 @@
 # Portfolio apps for macOS
 
-Build **Crate Index**, **Incident Replay** or **ApplyDesk** as an actual Finder application. Each opens its own AppKit window with an embedded WKWebView. The design is shared with the browser edition, but there is no separate browser tab or terminal window while the app runs.
+Build **Crate Index**, **Incident Replay** or **ApplyDesk** as an actual Finder application. Each opens its own AppKit window with an embedded WKWebView. The bundle uses the local browser app’s interface, but runs without a separate browser tab or terminal window. This does not package the hosted editions of ApplyDesk or Vinylify. [FreeSize for macOS](../FreeSizeMac/) and [LabRelay Desktop](../LabRelayDesktop/) have their own build instructions.
 
 ## Build on a Mac
 
@@ -28,6 +28,6 @@ Optional arguments: `bash MacApps/build-app.sh vinyl arm64 /path/to/output`. Use
 
 ## Test
 
-`bash MacApps/tests/layout-smoke.sh` exercises the build script's bundle layout and refusal to overwrite using stubbed build tools, including on Linux. It does not replace a real macOS build. On macOS, build and launch both apps, import a test file in Incident Replay, and close each app normally. Check that the backend also exits.
+`bash MacApps/tests/layout-smoke.sh` exercises the build script's bundle layout and refusal to overwrite using stubbed build tools, including on Linux. It does not replace a real macOS build. On macOS, build and launch the selected apps, import a test file in Incident Replay, and close each app normally. Check that the backend also exits.
 
 The individual projects keep their existing `dotnet run` / browser instructions if you prefer the original workflow.

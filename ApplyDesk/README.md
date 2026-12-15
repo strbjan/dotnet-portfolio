@@ -1,6 +1,8 @@
 # ApplyDesk
 
 **A local job application tracker built with C# and ASP.NET Core.** Collect roles, move applications through a five-stage board, and see when it's time to follow up. The UI is in German and all demo data is fictional.
+
+This folder is the local, single-user edition. [Hosted ApplyDesk](https://applydesk.jnstbr.com/login) is a separate, signed-in app; its accounts, hosted link import and AI features are not included here. The Mac wrapper can be built from [MacApps](../MacApps/).
 ![ApplyDesk board with fictional applications](docs/dashboard.png)
 
 ## Start on macOS with VS Code
@@ -30,7 +32,7 @@ To try the core flow: open **Application Support Engineer**, move it to **Gespr�
 ApplyDesk__DataDir="$(mktemp -d)" dotnet run
 ```
 
-The app is intended for one user and one process per data folder. It is not designed for public hosting or concurrent multi-user editing. It does not send emails, collect jobs, issue background notifications, or sync across devices. The board and exports are not encrypted; do not commit real application data.
+The app is intended for one user and one process per data folder. It is not designed for public hosting or concurrent multi-user editing. It does not send emails or applications, crawl job boards, issue background notifications, or sync across devices. Optional local files can feed in confirmed submissions, found roles and assessments as described below. The board and exports are not encrypted; do not commit real application data.
 
 ## Tests
 
@@ -193,5 +195,5 @@ eingefügt werden. Der Text und das Profil werden nicht an einen KI-Dienst
 Punkte und ist keine Zusage- oder Einladungsprognose. Persönliche Bewertungen
 bleiben separat und werden durch die Sofortanalyse nicht überschrieben.
 
-`python3 ApplyDesk/tests/instant.py` prüft die Sofortanalyse über die lokale
+`python3 tests/instant.py` (aus dem Ordner `ApplyDesk`) prüft die Sofortanalyse über die lokale
 HTTP-Schnittstelle mit einem fiktiven Inserat in einem temporären Board.
