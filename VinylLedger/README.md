@@ -2,7 +2,7 @@
 
 A local vinyl wish list and offer comparison tool. Log different shops for a record, compare the **price including shipping**, and check whether it fits your budget. The interface is German; all example records, shops and cover designs are fictional.
 
-
+This folder is the local Crate Index app, not the hosted [Vinylify Discover](https://vinyl.jnstbr.com/discover). Hosted discovery and previews are not part of this checkout. See the [macOS wrapper](../MacApps/) if you want to run the local app in its own window.
 
 ## Run on a Mac
 

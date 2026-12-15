@@ -15,18 +15,20 @@ the current C# `Feed<T>` contract from the official Wiener Linien OGD feed.
   normalized transit data. It is local to each Cloudflare data center, so the
   in-isolate coalescing and rate cap are not a cross-region/global lock.
 
-Regenerate the station IDs after updating the map:
+From the `Linienlage` directory, regenerate the station IDs after updating the map and run the gateway tests:
 
 ```sh
 node HostedGateway/generate-stations.mjs
-node --test HostedGateway/worker.test.mjs
+node --test HostedGateway/*.test.mjs
 ```
+
+The tests use fixtures for the feeds, address results and journeys; they do not depend on a live transit provider.
 
 Deploy from this directory with `wrangler deploy` in an authorized Cloudflare
 account, then configure the public client to use the verified HTTPS Worker URL.
 No credentials or account IDs belong in source control.
 
-## Web on linienlage.jnstbr.com
+## Web on [linienlage.jnstbr.com](https://linienlage.jnstbr.com/)
 
 The production Worker `linienlage-wien-web` uses `wrangler.web.toml` and
 the browser build from `../Client`. This is separate from the gateway-only
@@ -38,9 +40,7 @@ Install the Cloudflare GitHub app only for the selected repository. Keep
 the hosted build credential in Cloudflare, not in this checkout.
 
 The deploy script promotes a single validated version of the existing Worker
-and does not touch the custom domain or triggers. The routing endpoint sends
-only the two selected public station IDs to the official Wiener Linien EFA
-service. Published times may be schedule estimates; other endpoints stay unchanged.
+and does not touch the custom domain or triggers. The station-only route accepts the two selected public station IDs; the address journey below accepts a pair of locations in Vienna. Both use the official Wiener Linien EFA service. Published times may be schedule estimates.
 
 ### Vienna address journeys
 
