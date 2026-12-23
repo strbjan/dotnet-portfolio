@@ -3,6 +3,7 @@
 @using System.Globalization
 @inject HttpClient Http
 @inject IJSRuntime JS
+@inject Microsoft.AspNetCore.Components.NavigationManager Navigation
 @implements IDisposable
 <PageTitle>Linienlage Wien · Öffi-Leitstelle</PageTitle>
 
@@ -10,6 +11,13 @@
 <header class="mast">
   <div class="brand"><svg viewBox="0 0 42 42" width="42" aria-hidden="true"><rect width="42" height="42" rx="11" fill="#bef26e"/><path d="M10 28l9-15 5 10 8-11" stroke="#13271e" fill="none" stroke-width="2.5"/><circle cx="10" cy="28" r="3" fill="#13271e"/><circle cx="32" cy="12" r="3" fill="#13271e"/></svg><div><strong>Linienlage</strong><small>WIEN / ÖFFI-LEITSTELLE</small></div></div>
   <div class="actions">
+    @if(analyticsOwner)
+    {
+      <details class="analytics-admin">
+        <summary class="outline">Admin</summary>
+        <a href="https://vinyl.jnstbr.com/admin/analytics" referrerpolicy="no-referrer">Analytics ↗</a>
+      </details>
+    }
     <span class="mode @(!demo&&alerts.Status=="live"?"ok":"")">@(demo?"DEMO-MODUS":FeedName(alerts.Status))</span>
     <button class="outline" aria-pressed="@(demo? "true" : "false")" @onclick="ToggleMode" disabled="@(!liveEnabled||busy)" title="@(!liveEnabled?"Live-Daten über den lokalen ASP.NET-Core-Server":"Ansicht wechseln")">@(demo?"Live-Daten öffnen":"Demo öffnen")</button>
     <button class="primary" @onclick="Refresh" disabled="@(demo||busy)">@(busy?"Lädt …":"Aktualisieren")</button>
@@ -401,11 +409,20 @@ else
   <p class="sr" aria-live="polite">@changeStatus</p>
 </section>
 }
-<footer><span>Portfolio-Projekt · keine offizielle Auskunft</span><span>Daten: <a href="https://www.data.gv.at/katalog/dataset/cfba4373-a654-3e0b-80f8-348738169f95">Stadt Wien / Wiener Linien</a> · CC BY 4.0</span></footer>
+<footer><span>Portfolio-Projekt · keine offizielle Auskunft</span><span>Daten: <a href="https://www.data.gv.at/katalog/dataset/cfba4373-a654-3e0b-80f8-348738169f95">Stadt Wien / Wiener Linien</a> · CC BY 4.0</span>
+  @if(AnalyticsHosted)
+  {
+    <small class="analytics-disclosure">Statistik: Zusammengefasste Ansichtsaufrufe, Geräteklasse und Herkunftskategorie; keine Analytics-Cookies oder Kennungen; keine besuchten URLs oder Streckendaten. DNT/GPC werden respektiert.</small>
+  }
+</footer>
 </div>
 
 @code {
     private Network? network;
+    private bool analyticsOwner, analyticsOwnerChecked, analyticsReady;
+    private string? analyticsReportedView;
+    private bool AnalyticsHosted=>Uri.TryCreate(Navigation.BaseUri,UriKind.Absolute,out var host)&&
+        host.GetLeftPart(UriPartial.Authority)=="https://linienlage.jnstbr.com";
     private Station? Selected=>network?.Stations.FirstOrDefault(s=>s.Id==selectedId);
     private record Settings(bool Live,bool Desktop,string? ApiBase,bool Journeys);
     private Uri? hostedApi;
@@ -702,10 +719,22 @@ else
         }
         catch(Exception ex) when(ex is HttpRequestException or System.Text.Json.JsonException or InvalidDataException)
         { startup="Die Netzkarte konnte nicht geladen werden. Bitte lade die Seite neu."; }
+        finally { analyticsReady=true; }
     }
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if(AnalyticsHosted&&!analyticsOwnerChecked)
+        {
+            analyticsOwnerChecked=true;
+            _=CheckAnalyticsOwner();
+        }
         if(network is null)return;
+        if(AnalyticsHosted&&analyticsReady&&analyticsReportedView!=view)
+        {
+            analyticsReportedView=view;
+            try { await JS.InvokeVoidAsync("linienlageAnalytics.record",view); }
+            catch(JSException){} // Optional statistics must never break the map.
+        }
         if(!mapReady){mapReady=true;await JS.InvokeVoidAsync("linienlageMap.initialize",mapPanel);}
         if(fitJourney)
         {
@@ -723,6 +752,20 @@ else
             await JS.InvokeVoidAsync("linienlageMap.fit",mapPanel,points,walkDetail,streetDetail);
             if(showFocusedMap){showFocusedMap=false;await ShowJourneyMap();}
         }
+    }
+
+    private async Task CheckAnalyticsOwner()
+    {
+        try
+        {
+            var cancel=lifetime.Token;
+            if(await JS.InvokeAsync<bool>("linienlageAnalytics.isOwner",cancel)&&!cancel.IsCancellationRequested)
+            {
+                analyticsOwner=true;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch(Exception ex) when(ex is JSException or OperationCanceledException or ObjectDisposedException){}
     }
 
     private void Filter(string? id){lineFilter=id;if(id is not null&&network?.Lines.Any(r=>r.Id==id)==true)planLineId=id;if(active is not null&&id is not null&&!Impact.ReferencesLine(active,id))active=null;}
