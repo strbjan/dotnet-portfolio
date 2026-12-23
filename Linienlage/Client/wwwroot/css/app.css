@@ -119,3 +119,7 @@
 .map-gesture-hint{margin-top:8px;color:var(--dim);font-size:.77rem}
 .journey-track.metro{stroke-width:var(--metro-route-width,3.25)}
 .journey-halo.metro{stroke-width:var(--metro-halo-width,6.5)}
+
+/* Private menu appears only after confirmed owner session. */
+.analytics-admin{position:relative;flex:none}.analytics-admin summary{cursor:pointer;white-space:nowrap;list-style-position:inside}.analytics-admin summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.analytics-admin>a{position:absolute;z-index:10;top:calc(100% + 6px);right:0;min-width:110px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);box-shadow:0 6px 20px #0005;text-decoration:none;white-space:nowrap;font-size:.88rem}.analytics-admin>a:hover{background:#384453}.analytics-disclosure{font-size:.76rem;max-width:38ch;color:var(--dim)}
+@media(max-width:610px){.analytics-admin summary{font-size:.77rem;padding:6px 8px}.analytics-admin>a{right:auto;left:0}.analytics-disclosure{max-width:none;flex-basis:100%}}
